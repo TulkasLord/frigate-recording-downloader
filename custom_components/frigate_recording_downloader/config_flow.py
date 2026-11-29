@@ -14,6 +14,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .const import (
     CONF_AUTH_URL,
     CONF_INTERNAL_URL,
+    CONF_VERIFY_SSL,
     DEFAULT_AUTH_URL,
     DEFAULT_INTERNAL_URL,
     DOMAIN,
@@ -32,6 +33,10 @@ def _connection_schema(defaults: dict) -> vol.Schema:
                 CONF_AUTH_URL,
                 default=defaults.get(CONF_AUTH_URL, DEFAULT_AUTH_URL),
             ): str,
+            vol.Optional(
+                CONF_VERIFY_SSL,
+                default=defaults.get(CONF_VERIFY_SSL, False),
+            ): bool,
         }
     )
 
@@ -59,7 +64,7 @@ def _normalize_url(value: str) -> str:
 async def _validate_connection(hass, user_input: dict) -> tuple[dict, dict]:
     """Validate each URL independently and verify both Frigate endpoints."""
     errors = {}
-    normalized = {}
+    normalized = {CONF_VERIFY_SSL: bool(user_input.get(CONF_VERIFY_SSL, False))}
     for key in (CONF_INTERNAL_URL, CONF_AUTH_URL):
         try:
             normalized[key] = _normalize_url(user_input[key])
@@ -76,6 +81,7 @@ async def _validate_connection(hass, user_input: dict) -> tuple[dict, dict]:
     try:
         async with session.get(
             f"{normalized[CONF_INTERNAL_URL]}/api/config",
+            ssl=normalized[CONF_VERIFY_SSL],
             timeout=ClientTimeout(total=10),
         ) as response:
             if response.status != 200:
@@ -93,12 +99,11 @@ async def _validate_connection(hass, user_input: dict) -> tuple[dict, dict]:
     except (ClientError, TimeoutError):
         errors[CONF_INTERNAL_URL] = "cannot_connect"
 
-    # Check the authenticated API separately. TLS verification remains
-    # configurable work for the later TLS implementation.
+    # Check the authenticated API separately using the selected TLS policy.
     try:
         async with session.get(
             normalized[CONF_AUTH_URL],
-            ssl=False,
+            ssl=normalized[CONF_VERIFY_SSL],
             timeout=ClientTimeout(total=10),
         ) as response:
             if response.status >= 500 or response.status == 404:
