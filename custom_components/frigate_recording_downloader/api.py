@@ -175,6 +175,7 @@ class StreamDownloadView(HomeAssistantView):
 
         # Use a separate cookie-less client session for the upstream clip request.
         # The Frigate token is passed only as an explicit request header.
+        response_prepared = False
         try:
             async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
                 async with frigate_session.get(
@@ -203,12 +204,17 @@ class StreamDownloadView(HomeAssistantView):
 
                     response = web.StreamResponse(status=200, headers=headers)
                     await response.prepare(request)
-                    async for chunk in upstream.content.iter_chunked(1024 * 1024):
-                        await response.write(chunk)
-                    await response.write_eof()
+                    response_prepared = True
+                    try:
+                        async for chunk in upstream.content.iter_chunked(1024 * 1024):
+                            await response.write(chunk)
+                        await response.write_eof()
+                    except (ClientError, ConnectionError, OSError):
+                        _LOGGER.exception("MP4 stream interrupted for camera %s", item["camera"])
+                        raise
                     return response
         except (ClientError, TimeoutError, ConnectionError, OSError):
-            _LOGGER.exception("Frigate MP4 stream failed for camera %s", item["camera"])
-            if not request.transport or request.transport.is_closing():
+            _LOGGER.exception("Frigate MP4 request failed for camera %s", item["camera"])
+            if response_prepared:
                 raise
             return web.Response(status=502, text="Unable to complete the Frigate recording download.")
