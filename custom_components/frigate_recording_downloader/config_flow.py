@@ -19,10 +19,21 @@ from .const import (
     DOMAIN,
 )
 
-CONNECTION_FIELDS = {
-    vol.Required(CONF_INTERNAL_URL, default=DEFAULT_INTERNAL_URL): str,
-    vol.Required(CONF_AUTH_URL, default=DEFAULT_AUTH_URL): str,
-}
+
+def _connection_schema(defaults: dict) -> vol.Schema:
+    """Build the form using the latest submitted values as defaults."""
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_INTERNAL_URL,
+                default=defaults.get(CONF_INTERNAL_URL, DEFAULT_INTERNAL_URL),
+            ): str,
+            vol.Required(
+                CONF_AUTH_URL,
+                default=defaults.get(CONF_AUTH_URL, DEFAULT_AUTH_URL),
+            ): str,
+        }
+    )
 
 
 def _normalize_url(value: str) -> str:
@@ -46,7 +57,7 @@ def _normalize_url(value: str) -> str:
 
 
 async def _validate_connection(hass, user_input: dict) -> tuple[dict, dict]:
-    """Validate URLs and verify both Frigate endpoints are reachable."""
+    """Validate each URL independently and verify both Frigate endpoints."""
     errors = {}
     normalized = {}
     for key in (CONF_INTERNAL_URL, CONF_AUTH_URL):
@@ -59,6 +70,9 @@ async def _validate_connection(hass, user_input: dict) -> tuple[dict, dict]:
         return normalized, errors
 
     session = async_get_clientsession(hass)
+
+    # Check the internal API independently so its failure is reported only
+    # against the internal URL field.
     try:
         async with session.get(
             f"{normalized[CONF_INTERNAL_URL]}/api/config",
@@ -67,13 +81,21 @@ async def _validate_connection(hass, user_input: dict) -> tuple[dict, dict]:
             if response.status != 200:
                 errors[CONF_INTERNAL_URL] = "cannot_connect"
             else:
-                config = await response.json()
-                if not isinstance(config, dict) or not isinstance(config.get("cameras"), dict):
+                try:
+                    config = await response.json()
+                except (ValueError, TypeError):
                     errors[CONF_INTERNAL_URL] = "invalid_response"
+                else:
+                    if not isinstance(config, dict) or not isinstance(
+                        config.get("cameras"), dict
+                    ):
+                        errors[CONF_INTERNAL_URL] = "invalid_response"
+    except (ClientError, TimeoutError):
+        errors[CONF_INTERNAL_URL] = "cannot_connect"
 
-        # Keep the current authenticated-endpoint behavior for this first
-        # configuration pass. Certificate verification will be configurable
-        # in the subsequent TLS work.
+    # Check the authenticated API separately. TLS verification remains
+    # configurable work for the later TLS implementation.
+    try:
         async with session.get(
             normalized[CONF_AUTH_URL],
             ssl=False,
@@ -81,9 +103,8 @@ async def _validate_connection(hass, user_input: dict) -> tuple[dict, dict]:
         ) as response:
             if response.status >= 500 or response.status == 404:
                 errors[CONF_AUTH_URL] = "cannot_connect"
-    except (ClientError, TimeoutError, ValueError):
-        errors.setdefault(CONF_INTERNAL_URL, "cannot_connect")
-        errors.setdefault(CONF_AUTH_URL, "cannot_connect")
+    except (ClientError, TimeoutError):
+        errors[CONF_AUTH_URL] = "cannot_connect"
 
     return normalized, errors
 
@@ -101,6 +122,7 @@ class FrigateRecordingDownloaderConfigFlow(
             return self.async_abort(reason="single_instance_allowed")
 
         errors = {}
+        defaults = user_input or {}
         if user_input is not None:
             normalized, errors = await _validate_connection(self.hass, user_input)
             if not errors:
@@ -111,7 +133,7 @@ class FrigateRecordingDownloaderConfigFlow(
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(CONNECTION_FIELDS),
+            data_schema=_connection_schema(defaults),
             errors=errors,
         )
 
@@ -128,20 +150,8 @@ class FrigateRecordingDownloaderOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None) -> FlowResult:
         """Update Frigate endpoints and verify connectivity."""
         current = {**self.config_entry.data, **self.config_entry.options}
-        schema = vol.Schema(
-            {
-                vol.Required(
-                    CONF_INTERNAL_URL,
-                    default=current.get(CONF_INTERNAL_URL, DEFAULT_INTERNAL_URL),
-                ): str,
-                vol.Required(
-                    CONF_AUTH_URL,
-                    default=current.get(CONF_AUTH_URL, DEFAULT_AUTH_URL),
-                ): str,
-            }
-        )
-
         errors = {}
+        defaults = {**current, **(user_input or {})}
         if user_input is not None:
             normalized, errors = await _validate_connection(self.hass, user_input)
             if not errors:
@@ -149,6 +159,6 @@ class FrigateRecordingDownloaderOptionsFlow(config_entries.OptionsFlow):
 
         return self.async_show_form(
             step_id="init",
-            data_schema=schema,
+            data_schema=_connection_schema(defaults),
             errors=errors,
         )
