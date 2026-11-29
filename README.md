@@ -4,16 +4,19 @@ A Home Assistant custom integration that adds a sidebar panel for downloading MP
 
 ## Project status
 
-Early development. The direct Frigate MP4 endpoint and Frigate login flow have been verified against Frigate 0.17.1 with a 60-second sample. Variable-duration downloads and recording-availability checks are implemented; complete end-to-end testing on the target Home Assistant instance is still required.
+Early development / test branch. The direct Frigate MP4 endpoint and Frigate login flow have been verified against Frigate 0.17.1 with a 60-second sample. Variable-duration downloads, recording-availability checks, and a recording-aware calendar are implemented. The current UX changes require end-to-end testing on the target Home Assistant instance before a HACS release.
 
 ## Features
 
 - Discover cameras dynamically from Frigate.
-- Select a local start date and time.
+- Browse a calendar that highlights dates with recordings for the selected camera and disables dates without footage.
+- Select a start time independently from the recording date.
 - Choose a quick duration (5, 10, 15, or 30 minutes; 1 or 2 hours) or enter a custom duration from 1 minute to 24 hours.
 - Check Frigate's recording segments for the requested interval before creating a download.
 - If only part of the requested interval is recorded, download the available footage and explain the shorter duration.
-- Report a clear error when no recordings are available.
+- Report clear, user-friendly errors when no recordings are available or a request fails.
+- Show GitHub-style information, success, warning, and error messages with matching icons and colors.
+- Allow the authentication dialog to be closed with Cancel or an X control, including after validation or authentication errors.
 - Download MP4 footage while preserving the source recording's speed and audio.
 - Prompt for Frigate credentials for every download.
 - Keep the Frigate password and authentication cookie on the Home Assistant backend.
@@ -25,7 +28,8 @@ Early development. The direct Frigate MP4 endpoint and Frigate login flow have b
 
 - Home Assistant and Frigate must be reachable from the Home Assistant backend.
 - This initial version assumes both containers share the host network namespace.
-- Camera discovery uses Frigate's local internal API at `http://127.0.0.1:5000`.
+- Camera discovery and calendar recording-date lookups use Frigate's local internal API at `http://127.0.0.1:5000`. Calendar lookups return recording intervals for the visible month; the browser maps those intervals to local calendar dates.
+- The calendar endpoint is protected by Home Assistant authentication and does not require Frigate credentials. Frigate credentials are still requested for each actual download.
 - Recording availability, authentication, and MP4 retrieval use Frigate's authenticated API at `https://127.0.0.1:8971`.
 - Frigate's port 5000 must remain restricted to local access; do not expose it to the LAN or internet.
 - Frigate's authenticated HTTPS endpoint currently uses a self-signed certificate in the verified environment. The initial implementation disables certificate verification for this loopback connection; a configurable CA/verification option is a pre-release hardening item.
@@ -51,7 +55,10 @@ For local development, copy `custom_components/frigate_recording_downloader` int
 2. Install on a test Home Assistant instance.
 3. Verify camera discovery with local Frigate access.
 4. Verify per-download authentication and short- and long-duration MP4 streaming.
-5. Verify partial-availability and no-recordings messages.
-6. Test browser and mobile Companion app download behavior.
-7. Add certificate configuration and complete security review.
-8. Create a tagged release before making the repository public.
+5. Verify calendar behavior: dates with recordings are enabled, dates without recordings are disabled, month navigation works, and changing cameras refreshes availability.
+6. Verify authentication dialog Cancel and X controls with an empty password and after a failed login.
+7. Verify plain-text/HTML and JSON error responses display readable messages; verify information, success, warning, and error status styles.
+8. Verify partial-availability and no-recordings messages, including dates with recordings but gaps in the requested time window.
+9. Test browser and mobile Companion app download behavior.
+10. Add certificate configuration, run HACS validation and Home Assistant hassfest, and complete a security review.
+11. Create a tagged release and publish the repository only after the test checklist passes.

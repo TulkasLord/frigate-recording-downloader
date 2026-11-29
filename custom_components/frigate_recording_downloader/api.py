@@ -120,6 +120,78 @@ class CamerasView(HomeAssistantView):
         return self.json({"cameras": sorted(c for c in cameras if CAMERA_RE.fullmatch(c))})
 
 
+class RecordingDatesView(HomeAssistantView):
+    """Return recording intervals for a calendar month without Frigate credentials."""
+
+    url = "/api/frigate_recording_downloader/recordings"
+    name = "api:frigate_recording_downloader:recordings"
+    requires_auth = True
+
+    async def get(self, request):
+        hass = request.app["hass"]
+        camera = request.query.get("camera", "")
+        try:
+            start_ts = int(request.query.get("start", ""))
+            end_ts = int(request.query.get("end", ""))
+        except (TypeError, ValueError):
+            return self.json({"error": "A valid calendar date range is required."}, status=400)
+
+        if not CAMERA_RE.fullmatch(camera):
+            return self.json({"error": "Invalid camera name."}, status=400)
+        if start_ts < 0 or end_ts <= start_ts or end_ts - start_ts > 32 * 24 * 60 * 60:
+            return self.json({"error": "Calendar range must cover no more than 32 days."}, status=400)
+
+        session = async_get_clientsession(hass)
+        camera_path = quote(camera, safe="")
+        try:
+            async with session.get(
+                f"{FRIGATE_INTERNAL_URL}/api/{camera_path}/recordings",
+                params={"after": start_ts, "before": end_ts},
+                timeout=ClientTimeout(total=30),
+            ) as response:
+                if response.status != 200:
+                    _LOGGER.warning(
+                        "Frigate calendar lookup returned HTTP %s for camera %s",
+                        response.status,
+                        camera,
+                    )
+                    return self.json(
+                        {"error": "Frigate could not retrieve recording dates."},
+                        status=502,
+                    )
+                recordings = await response.json()
+        except (ClientError, TimeoutError, ValueError):
+            _LOGGER.exception("Unable to retrieve Frigate recording dates")
+            return self.json(
+                {"error": "Could not reach Frigate to retrieve recording dates."},
+                status=502,
+            )
+
+        if not isinstance(recordings, list):
+            return self.json(
+                {"error": "Frigate returned an unexpected recordings response."},
+                status=502,
+            )
+
+        intervals = []
+        for recording in recordings:
+            if not isinstance(recording, dict):
+                continue
+            try:
+                segment_start = float(recording["start_time"])
+                segment_end = float(recording["end_time"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not math.isfinite(segment_start) or not math.isfinite(segment_end):
+                continue
+            clipped_start = max(float(start_ts), segment_start)
+            clipped_end = min(float(end_ts), segment_end)
+            if clipped_end > clipped_start:
+                intervals.append([clipped_start, clipped_end])
+
+        return self.json({"intervals": intervals})
+
+
 class DownloadTicketView(HomeAssistantView):
     """Authenticate, verify recording availability, and mint a one-use ticket."""
 

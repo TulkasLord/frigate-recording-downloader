@@ -18,9 +18,30 @@ class FrigateRecordingDownloader extends HTMLElement {
         button { margin-top:22px; padding:12px 18px; border:0; border-radius:8px; background:var(--primary-color); color:white; font:inherit; font-weight:600; cursor:pointer; }
         button:disabled { opacity:.5; cursor:default; }
         .muted { font-size:13px; }
-        .status { margin-top:16px; white-space:pre-wrap; }
+        .status { display:flex; align-items:flex-start; gap:10px; margin-top:18px; padding:13px 15px; border:1px solid transparent; border-radius:9px; white-space:pre-wrap; line-height:1.45; }
+        .status[hidden] { display:none; }
+        .status ha-icon { flex:0 0 20px; --mdc-icon-size:20px; margin-top:1px; }
+        .status.info { color:var(--info-color, #0969da); background:color-mix(in srgb, var(--info-color, #0969da) 12%, transparent); border-color:color-mix(in srgb, var(--info-color, #0969da) 55%, transparent); }
+        .status.success { color:var(--success-color, #1a7f37); background:color-mix(in srgb, var(--success-color, #1a7f37) 12%, transparent); border-color:color-mix(in srgb, var(--success-color, #1a7f37) 55%, transparent); }
+        .status.warning { color:var(--warning-color, #9a6700); background:color-mix(in srgb, var(--warning-color, #d29922) 18%, transparent); border-color:color-mix(in srgb, var(--warning-color, #d29922) 66%, transparent); }
+        .status.error { color:var(--error-color, #cf222e); background:color-mix(in srgb, var(--error-color, #cf222e) 12%, transparent); border-color:color-mix(in srgb, var(--error-color, #cf222e) 55%, transparent); }
+        .calendar { border:1px solid var(--divider-color); border-radius:10px; padding:12px; }
+        .calendar-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
+        .calendar-head button { margin:0; padding:7px 11px; background:var(--secondary-background-color); color:var(--primary-text-color); }
+        .calendar-head button:disabled { opacity:.3; }
+        .calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; text-align:center; }
+        .weekday { color:var(--secondary-text-color); font-size:12px; padding:5px 0; }
+        .day { margin:0; padding:8px 0; min-width:0; width:100%; border-radius:8px; background:transparent; color:var(--primary-text-color); border:1px solid transparent; }
+        .day.available { background:var(--primary-color); color:white; }
+        .day.selected { outline:2px solid var(--primary-text-color); outline-offset:1px; }
+        .day:disabled { opacity:.22; cursor:default; }
+        .calendar-note { font-size:12px; margin:10px 0 0; }
+        .time-row { display:grid; grid-template-columns:1fr; }
         dialog { border:0; border-radius:12px; width:min(420px, calc(100% - 40px)); background:var(--card-background-color); color:var(--primary-text-color); box-shadow:0 12px 40px #0005; }
         dialog::backdrop { background:#0008; }
+        .dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+        .dialog-head h2 { margin:0; }
+        .dialog-close { margin:0; padding:5px 9px; background:transparent; color:var(--secondary-text-color); font-size:22px; line-height:1; }
         .actions { display:flex; gap:10px; justify-content:flex-end; }
         .actions button.secondary { background:var(--secondary-background-color); color:var(--primary-text-color); }
       </style>
@@ -30,8 +51,19 @@ class FrigateRecordingDownloader extends HTMLElement {
           <p>Download a recording from a Frigate camera as an MP4. Original recording speed and audio are retained.</p>
           <label for="camera">Camera</label>
           <select id="camera"><option>Loading cameras…</option></select>
-          <label for="start">Start date and time</label>
-          <input id="start" type="datetime-local" step="60">
+          <label>Recording date</label>
+          <div class="calendar">
+            <div class="calendar-head">
+              <button id="month-prev" type="button" aria-label="Previous month">‹</button>
+              <strong id="month-label"></strong>
+              <button id="month-next" type="button" aria-label="Next month">›</button>
+            </div>
+            <div class="calendar-grid" id="calendar-grid" aria-label="Recording dates"></div>
+            <p class="calendar-note" id="calendar-note">Loading recording dates…</p>
+          </div>
+          <label for="start-time">Start time</label>
+          <input id="start-time" type="time" value="00:00" step="60">
+          <input id="start" type="datetime-local" step="60" hidden>
           <label for="duration">Duration</label>
           <select id="duration">
             <option value="5">5 minutes</option>
@@ -49,20 +81,24 @@ class FrigateRecordingDownloader extends HTMLElement {
           </div>
           <p class="muted" id="period">Choose a valid start time and duration.</p>
           <button id="download">Download one-hour MP4</button>
-          <div class="status" id="status" role="status"></div>
+          <div class="status info" id="status" role="status" aria-live="polite" hidden><ha-icon></ha-icon><span></span></div>
         </div>
       </div>
       <dialog id="credentials">
-        <form method="dialog" id="credential-form">
-          <h2>Frigate authentication</h2>
+        <form id="credential-form">
+          <div class="dialog-head">
+            <h2>Frigate authentication</h2>
+            <button class="dialog-close" id="close-credentials" type="button" aria-label="Close authentication dialog" title="Close">×</button>
+          </div>
           <p>Credentials are used for this download only and are not saved.</p>
           <label for="username">Username</label>
           <input id="username" autocomplete="username" value="admin" required>
           <label for="password">Password</label>
           <input id="password" type="password" autocomplete="current-password" required>
+          <div class="status info" id="auth-status" role="alert" aria-live="polite" hidden><ha-icon></ha-icon><span></span></div>
           <div class="actions">
-            <button class="secondary" value="cancel">Cancel</button>
-            <button id="confirm" value="download">Authenticate &amp; download</button>
+            <button class="secondary" id="cancel-credentials" type="button" formnovalidate>Cancel</button>
+            <button id="confirm" type="submit" value="download">Authenticate &amp; download</button>
           </div>
         </form>
       </dialog>`;
@@ -73,22 +109,205 @@ class FrigateRecordingDownloader extends HTMLElement {
     const defaultStart = new Date();
     defaultStart.setMinutes(0, 0, 0);
     defaultStart.setHours(defaultStart.getHours() - 1);
-    start.value = this._toLocalInput(defaultStart);
-    start.addEventListener("change", () => this._updatePeriod());
+    this.querySelector("#start-time").value = `${String(defaultStart.getHours()).padStart(2, "0")}:${String(defaultStart.getMinutes()).padStart(2, "0")}`;
+    this._calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+    this._selectedDate = null;
+    this._availableDates = new Set();
+    this._calendarRequest = 0;
+    this.querySelector("#month-prev").addEventListener("click", () => {
+      this._calendarMonth = new Date(this._calendarMonth.getFullYear(), this._calendarMonth.getMonth() - 1, 1);
+      this._loadRecordingDates(false);
+    });
+    this.querySelector("#month-next").addEventListener("click", () => {
+      const now = new Date();
+      const next = new Date(this._calendarMonth.getFullYear(), this._calendarMonth.getMonth() + 1, 1);
+      if (next <= new Date(now.getFullYear(), now.getMonth(), 1)) {
+        this._calendarMonth = next;
+        this._loadRecordingDates(false);
+      }
+    });
+    this.querySelector("#start-time").addEventListener("change", () => this._syncStartFromCalendar());
     duration.addEventListener("change", () => {
       this.querySelector("#custom-duration-wrap").hidden = duration.value !== "custom";
       this._updatePeriod();
     });
     customDuration.addEventListener("input", () => this._updatePeriod());
     this.querySelector("#download").addEventListener("click", () => this._askCredentials());
-    this.querySelector("#credential-form").addEventListener("submit", (event) => {
-      if (event.submitter?.value === "download") {
-        event.preventDefault();
-        this._createTicket();
-      }
+    this.querySelector("#camera").addEventListener("change", () => {
+      this._selectedDate = null;
+      this._loadRecordingDates(true);
     });
+    this.querySelector("#credential-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      this._createTicket();
+    });
+    const closeDialog = () => {
+      this.querySelector("#password").value = "";
+      this.querySelector("#credentials").close();
+    };
+    this.querySelector("#cancel-credentials").addEventListener("click", closeDialog);
+    this.querySelector("#close-credentials").addEventListener("click", closeDialog);
+    this._renderCalendar();
     this._updatePeriod();
     await this._loadCameras();
+  }
+
+  async _readResponse(response) {
+    const body = await response.text();
+    if (!body) return {};
+    try {
+      return JSON.parse(body);
+    } catch {
+      const clean = body.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+      return { error: clean || `Request failed (HTTP ${response.status}).` };
+    }
+  }
+
+  _setMessage(selector, message, type = "info") {
+    const status = this.querySelector(selector);
+    const icons = {
+      info: "mdi:information-outline",
+      success: "mdi:check-circle-outline",
+      warning: "mdi:alert-outline",
+      error: "mdi:alert-circle-outline"
+    };
+    status.className = `status ${type}`;
+    status.querySelector("ha-icon").setAttribute("icon", icons[type] || icons.info);
+    status.querySelector("span").textContent = message;
+    status.hidden = !message;
+  }
+
+  _setStatus(message, type = "info") {
+    this._setMessage("#status", message, type);
+  }
+
+  _setAuthStatus(message, type = "info") {
+    this._setMessage("#auth-status", message, type);
+  }
+
+  _dateKey(date) {
+    const pad = value => String(value).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }
+
+  _syncStartFromCalendar() {
+    const start = this.querySelector("#start");
+    if (!this._selectedDate) {
+      start.value = "";
+    } else {
+      const time = this.querySelector("#start-time").value || "00:00";
+      start.value = `${this._dateKey(this._selectedDate)}T${time}`;
+    }
+    this._updatePeriod();
+  }
+
+  _renderCalendar() {
+    const grid = this.querySelector("#calendar-grid");
+    const label = this.querySelector("#month-label");
+    const prev = this.querySelector("#month-prev");
+    const next = this.querySelector("#month-next");
+    const note = this.querySelector("#calendar-note");
+    if (!grid) return;
+    const month = this._calendarMonth;
+    label.textContent = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    const now = new Date();
+    next.disabled = new Date(month.getFullYear(), month.getMonth() + 1, 1) >
+      new Date(now.getFullYear(), now.getMonth(), 1);
+    grid.replaceChildren();
+    for (const day of ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]) {
+      const heading = document.createElement("span");
+      heading.className = "weekday";
+      heading.textContent = day;
+      grid.append(heading);
+    }
+    const first = new Date(month.getFullYear(), month.getMonth(), 1);
+    for (let i = 0; i < first.getDay(); i++) {
+      const spacer = document.createElement("span");
+      grid.append(spacer);
+    }
+    const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    for (let day = 1; day <= count; day++) {
+      const date = new Date(month.getFullYear(), month.getMonth(), day);
+      const key = this._dateKey(date);
+      const available = this._availableDates.has(key);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = `day${available ? " available" : ""}${this._selectedDate && this._dateKey(this._selectedDate) === key ? " selected" : ""}`;
+      button.textContent = String(day);
+      button.disabled = !available;
+      button.setAttribute("aria-label", date.toLocaleDateString());
+      if (available) button.addEventListener("click", () => {
+        this._selectedDate = date;
+        this._syncStartFromCalendar();
+        this._renderCalendar();
+        note.textContent = "Selected date has Frigate recordings.";
+      });
+      grid.append(button);
+    }
+    prev.disabled = false;
+    if (!this._availableDates.size && note.textContent === "Loading recording dates…") {
+      note.textContent = "No recordings found in this month. Use the arrows to check another month.";
+    }
+  }
+
+  async _loadRecordingDates(resetSelection = false) {
+    const camera = this.querySelector("#camera").value;
+    const note = this.querySelector("#calendar-note");
+    if (!camera) {
+      this._availableDates = new Set();
+      this._renderCalendar();
+      return;
+    }
+    const requestId = ++this._calendarRequest;
+    const month = this._calendarMonth;
+    const monthStart = new Date(month.getFullYear(), month.getMonth(), 1);
+    const monthEnd = new Date(month.getFullYear(), month.getMonth() + 1, 1);
+    const start = Math.floor(monthStart.getTime() / 1000);
+    const end = Math.floor(monthEnd.getTime() / 1000);
+    note.textContent = "Checking Frigate recording dates…";
+    this._availableDates = new Set();
+    this._renderCalendar();
+    try {
+      const query = new URLSearchParams({ camera, start: String(start), end: String(end) });
+      const response = await fetch(`/api/frigate_recording_downloader/recordings?${query}`, {
+        headers: this._headers()
+      });
+      const data = await this._readResponse(response);
+      if (!response.ok) throw new Error(data.error || `Recording date lookup failed (HTTP ${response.status}).`);
+      if (requestId !== this._calendarRequest) return;
+      const intervals = Array.isArray(data.intervals) ? data.intervals : [];
+      const days = new Set();
+      const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dayStart = new Date(month.getFullYear(), month.getMonth(), day).getTime() / 1000;
+        const dayEnd = new Date(month.getFullYear(), month.getMonth(), day + 1).getTime() / 1000;
+        if (intervals.some(interval => Array.isArray(interval) && interval.length >= 2 &&
+          Number(interval[0]) < dayEnd && Number(interval[1]) > dayStart)) {
+          days.add(this._dateKey(new Date(month.getFullYear(), month.getMonth(), day)));
+        }
+      }
+      this._availableDates = days;
+      if (resetSelection || !this._selectedDate ||
+          this._selectedDate.getFullYear() !== month.getFullYear() ||
+          this._selectedDate.getMonth() !== month.getMonth() ||
+          !days.has(this._dateKey(this._selectedDate))) {
+        const latest = [...days].sort().at(-1);
+        this._selectedDate = latest ? new Date(`${latest}T00:00:00`) : null;
+      }
+      this._syncStartFromCalendar();
+      note.textContent = days.size
+        ? `${days.size} date${days.size === 1 ? "" : "s"} with recordings are highlighted. Dates without footage are disabled.`
+        : "No recordings found in this month. Use the arrows to check another month.";
+      this._setStatus(days.size
+        ? `Found recordings on ${days.size} dates in this month.`
+        : "No recordings were found for this camera in this month. Choose another month.", days.size ? "success" : "warning");
+      this._renderCalendar();
+    } catch (error) {
+      if (requestId !== this._calendarRequest) return;
+      note.textContent = "Could not load recording dates.";
+      this._setStatus(error.message, "error");
+      this._renderCalendar();
+    }
   }
 
   _headers() {
@@ -127,7 +346,7 @@ class FrigateRecordingDownloader extends HTMLElement {
     const minutes = this._durationMinutes();
     const downloadButton = this.querySelector("#download");
     if (!value || !minutes) {
-      period.textContent = "Choose a valid start time and a duration from 1 minute to 24 hours.";
+      period.textContent = "Choose a date with recordings, a start time, and a duration from 1 minute to 24 hours.";
       downloadButton.disabled = true;
       return;
     }
@@ -147,13 +366,12 @@ class FrigateRecordingDownloader extends HTMLElement {
 
   async _loadCameras() {
     const select = this.querySelector("#camera");
-    const status = this.querySelector("#status");
     try {
       const response = await fetch("/api/frigate_recording_downloader/cameras", {
         headers: this._headers()
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      const data = await this._readResponse(response);
+      if (!response.ok) throw new Error(data.error || `Camera discovery failed (HTTP ${response.status}).`);
       select.replaceChildren();
       for (const camera of data.cameras) {
         const option = document.createElement("option");
@@ -162,40 +380,43 @@ class FrigateRecordingDownloader extends HTMLElement {
         select.append(option);
       }
       if (!data.cameras.length) throw new Error("Frigate did not report any cameras.");
-      status.textContent = `${data.cameras.length} cameras discovered.`;
+      this._setStatus(`${data.cameras.length} cameras discovered.`, "success");
+      if (data.cameras.length) await this._loadRecordingDates(true);
     } catch (error) {
       select.replaceChildren(new Option("Camera discovery failed", ""));
-      status.textContent = `Camera discovery error: ${error.message}`;
+      this._setStatus(`Camera discovery error: ${error.message}`, "error");
     }
   }
 
   _askCredentials() {
     if (!this.querySelector("#camera").value || !this.querySelector("#start").value || !this._durationMinutes()) {
-      this.querySelector("#status").textContent = "Select a camera, start time, and valid duration first.";
+      this._setStatus("Select a camera, a date with recordings, a start time, and a valid duration first.", "warning");
       return;
     }
     this.querySelector("#password").value = "";
+    this._setAuthStatus("", "info");
     this.querySelector("#credentials").showModal();
   }
 
   async _createTicket() {
     const dialog = this.querySelector("#credentials");
     const button = this.querySelector("#confirm");
-    const status = this.querySelector("#status");
     const passwordInput = this.querySelector("#password");
     const password = passwordInput.value;
     const username = this.querySelector("#username").value;
     const startDate = new Date(this.querySelector("#start").value);
     const durationMinutes = this._durationMinutes();
     if (!username || !password || Number.isNaN(startDate.getTime()) || !durationMinutes) {
-      status.textContent = "Enter valid credentials, a start time, and a duration from 1 minute to 24 hours.";
+      this._setStatus("Enter valid credentials, a start time, and a duration from 1 minute to 24 hours.", "warning");
+      this._setAuthStatus("Enter a username, password, valid date/time, and duration.", "warning");
       return;
     }
     const start = Math.floor(startDate.getTime() / 1000);
     const duration = durationMinutes * 60;
     button.disabled = true;
     button.textContent = "Authenticating…";
-    status.textContent = "Authenticating with Frigate and checking available recordings…";
+    this._setStatus("Authenticating with Frigate and checking available recordings…", "info");
+    this._setAuthStatus("Authenticating with Frigate…", "info");
     try {
       const response = await fetch("/api/frigate_recording_downloader/ticket", {
         method: "POST",
@@ -209,14 +430,15 @@ class FrigateRecordingDownloader extends HTMLElement {
         })
       });
       passwordInput.value = "";
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || `Authentication failed (HTTP ${response.status}).`);
+      const data = await this._readResponse(response);
+      if (!response.ok) throw new Error(data.error || `Frigate could not prepare the download (HTTP ${response.status}).`);
+      this._setAuthStatus("", "info");
       dialog.close();
 
       if (data.available_seconds < data.requested_seconds) {
-        status.textContent = `Only ${this._formatDuration(data.available_seconds)} of recordings are available in the requested ${this._formatDuration(data.requested_seconds)} period. Downloading the available footage.`;
+        this._setStatus(`Only ${this._formatDuration(data.available_seconds)} of recordings are available in the requested ${this._formatDuration(data.requested_seconds)} period. Downloading the available footage.`, "warning");
       } else {
-        status.textContent = "All requested recording time is available. Starting MP4 download…";
+        this._setStatus("All requested recording time is available. Starting MP4 download…", "success");
       }
 
       // The ticket is random, short-lived, and single-use. Native navigation streams
@@ -224,7 +446,8 @@ class FrigateRecordingDownloader extends HTMLElement {
       window.location.assign(data.download_path);
     } catch (error) {
       passwordInput.value = "";
-      status.textContent = error.message;
+      this._setStatus(error.message, "error");
+      this._setAuthStatus(error.message, "error");
     } finally {
       button.disabled = false;
       button.textContent = "Authenticate & download";
