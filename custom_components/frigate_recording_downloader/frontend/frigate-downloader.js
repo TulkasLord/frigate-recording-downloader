@@ -27,15 +27,16 @@ class FrigateRecordingDownloader extends HTMLElement {
         .status.error { color:var(--error-color, #cf222e); background:color-mix(in srgb, var(--error-color, #cf222e) 12%, transparent); border-color:color-mix(in srgb, var(--error-color, #cf222e) 55%, transparent); }
         .calendar { border:1px solid var(--divider-color); border-radius:10px; padding:12px; }
         .calendar-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
-        .calendar-head button { margin:0; padding:7px 11px; background:var(--secondary-background-color); color:var(--primary-text-color); }
+        .calendar-head button { flex:0 0 38px; width:38px; height:34px; margin:0; padding:0; background:var(--secondary-background-color); color:var(--primary-text-color); }
         .calendar-head button:disabled { opacity:.3; }
-        .calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:5px; text-align:center; }
-        .weekday { color:var(--secondary-text-color); font-size:12px; padding:5px 0; }
-        .day { margin:0; padding:8px 0; min-width:0; width:100%; border-radius:8px; background:transparent; color:var(--primary-text-color); border:1px solid transparent; }
+        .calendar-head strong { flex:1; min-width:0; text-align:center; }
+        .calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-template-rows:repeat(7,38px); gap:5px; text-align:center; }
+        .weekday { display:flex; align-items:center; justify-content:center; color:var(--secondary-text-color); font-size:12px; padding:0; }
+        .day { height:36px; margin:0; padding:0; min-width:0; width:100%; border-radius:8px; background:transparent; color:var(--primary-text-color); border:1px solid transparent; }
         .day.available { background:var(--primary-color); color:white; }
         .day.selected { outline:2px solid var(--primary-text-color); outline-offset:1px; }
         .day:disabled { opacity:.22; cursor:default; }
-        .calendar-note { font-size:12px; margin:10px 0 0; }
+        .calendar-note { box-sizing:border-box; min-height:34px; font-size:12px; line-height:1.4; margin:10px 0 0; }
         .time-row { display:grid; grid-template-columns:1fr; }
         dialog { border:0; border-radius:12px; width:min(420px, calc(100% - 40px)); background:var(--card-background-color); color:var(--primary-text-color); box-shadow:0 12px 40px #0005; }
         dialog::backdrop { background:#0008; }
@@ -243,6 +244,11 @@ class FrigateRecordingDownloader extends HTMLElement {
         note.textContent = "Selected date has Frigate recordings.";
       });
       grid.append(button);
+    }
+    // Always render six calendar weeks so month changes never move the
+    // controls below the calendar up or down.
+    while (grid.children.length < 49) {
+      grid.append(document.createElement("span"));
     }
     prev.disabled = false;
     if (!this._availableDates.size && note.textContent === "Loading recording dates…") {
