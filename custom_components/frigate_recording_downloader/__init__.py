@@ -54,7 +54,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             webcomponent_name="frigate-recording-downloader",
             frontend_url_path=PANEL_PATH,
             sidebar_title="Frigate Downloads",
-            sidebar_icon="mdi:video-download",
+            sidebar_icon="mdi:archive-arrow-down-outline",
             module_url=f"{STATIC_PATH}/frigate-downloader.js",
             embed_iframe=False,
             require_admin=True,
