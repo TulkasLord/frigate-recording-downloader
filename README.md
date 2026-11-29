@@ -9,6 +9,7 @@ Early development. The direct Frigate MP4 endpoint and Frigate login flow have b
 ## Documentation
 
 - [Versioning guide](docs/VERSIONING.md) — learn how release numbers, development builds, beta versions, and stable releases are identified.
+- [Contributing guide](CONTRIBUTING.md) — learn how to fork the repository, run checks, and submit a pull request.
 
 ## Features
 
