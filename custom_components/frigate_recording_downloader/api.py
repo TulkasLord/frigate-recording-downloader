@@ -13,11 +13,10 @@ from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, w
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .const import get_frigate_urls
+
 _LOGGER = logging.getLogger(__name__)
 
-# HA and Frigate share the host network namespace in the documented deployment.
-FRIGATE_INTERNAL_URL = "http://127.0.0.1:5000"
-FRIGATE_AUTH_URL = "https://127.0.0.1:8971"
 TICKET_TTL_SECONDS = 300
 MIN_CLIP_SECONDS = 60
 MAX_CLIP_SECONDS = 24 * 60 * 60
@@ -95,10 +94,11 @@ class CamerasView(HomeAssistantView):
 
     async def get(self, request):
         hass = request.app["hass"]
+        internal_url, _ = get_frigate_urls(hass)
         session = async_get_clientsession(hass)
         try:
             async with session.get(
-                f"{FRIGATE_INTERNAL_URL}/api/config",
+                f"{internal_url}/api/config",
                 timeout=ClientTimeout(total=15),
             ) as response:
                 if response.status != 200:
@@ -134,6 +134,8 @@ class RecordingDatesView(HomeAssistantView):
         if not CAMERA_RE.fullmatch(camera):
             return self.json({"error": "Invalid camera name."}, status=400)
 
+        internal_url, _ = get_frigate_urls(hass)
+
         if request.query.get("latest") == "1":
             timezone_name = request.query.get("timezone", "UTC")
             try:
@@ -147,7 +149,7 @@ class RecordingDatesView(HomeAssistantView):
             camera_path = quote(camera, safe="")
             try:
                 async with session.get(
-                    f"{FRIGATE_INTERNAL_URL}/api/{camera_path}/recordings/summary",
+                    f"{internal_url}/api/{camera_path}/recordings/summary",
                     params={"timezone": timezone_name},
                     timeout=ClientTimeout(total=30),
                 ) as response:
@@ -195,7 +197,7 @@ class RecordingDatesView(HomeAssistantView):
         camera_path = quote(camera, safe="")
         try:
             async with session.get(
-                f"{FRIGATE_INTERNAL_URL}/api/{camera_path}/recordings",
+                f"{internal_url}/api/{camera_path}/recordings",
                 params={"after": start_ts, "before": end_ts},
                 timeout=ClientTimeout(total=30),
             ) as response:
@@ -299,10 +301,11 @@ class DownloadTicketView(HomeAssistantView):
         ):
             return self.json({"error": "Frigate username and password are required."}, status=400)
 
+        internal_url, auth_url = get_frigate_urls(hass)
         ha_session = async_get_clientsession(hass)
         try:
             async with ha_session.get(
-                f"{FRIGATE_INTERNAL_URL}/api/config",
+                f"{internal_url}/api/config",
                 timeout=ClientTimeout(total=15),
             ) as cfg_response:
                 if cfg_response.status != 200:
@@ -317,7 +320,7 @@ class DownloadTicketView(HomeAssistantView):
             # Keep Frigate authentication cookies isolated from HA's shared session.
             async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
                 async with frigate_session.post(
-                    f"{FRIGATE_AUTH_URL}/api/login",
+                    f"{auth_url}/api/login",
                     json={"user": username, "password": password},
                     ssl=False,
                     timeout=ClientTimeout(total=20),
@@ -337,7 +340,7 @@ class DownloadTicketView(HomeAssistantView):
 
                 camera_path = quote(camera, safe="")
                 async with frigate_session.get(
-                    f"{FRIGATE_AUTH_URL}/api/{camera_path}/recordings",
+                    f"{auth_url}/api/{camera_path}/recordings",
                     params={"after": start_ts, "before": end_ts},
                     headers={"Cookie": frigate_cookie},
                     ssl=False,
@@ -414,6 +417,7 @@ class StreamDownloadView(HomeAssistantView):
 
     async def get(self, request, ticket):
         hass = request.app["hass"]
+        _, auth_url = get_frigate_urls(hass)
         tickets = _tickets(hass)
         _prune_tickets(tickets)
         item = tickets.pop(ticket, None)  # Consume before making the upstream request.
@@ -422,7 +426,7 @@ class StreamDownloadView(HomeAssistantView):
 
         camera = quote(item["camera"], safe="")
         clip_url = (
-            f"{FRIGATE_AUTH_URL}/api/{camera}/start/{item['start']}/end/{item['end']}/clip.mp4"
+            f"{auth_url}/api/{camera}/start/{item['start']}/end/{item['end']}/clip.mp4"
         )
         filename = (
             f"{item['camera']}_{datetime.fromtimestamp(item['start']).strftime('%Y%m%d_%H%M')}.mp4"
