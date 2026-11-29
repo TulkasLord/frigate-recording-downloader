@@ -75,3 +75,7 @@ The integration does not currently provide configuration fields for the Frigate 
 9. Test browser and mobile Companion app download behavior.
 10. Add certificate configuration and complete a security review.
 11. Create a tagged release and publish the repository only after the test checklist passes.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
