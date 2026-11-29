@@ -21,14 +21,18 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Register the backend endpoints and sidebar panel."""
+    """Register backend endpoints and the sidebar panel."""
     if DOMAIN not in hass.data:
-        hass.data[DOMAIN] = {"tickets": {}}
+        hass.data[DOMAIN] = {
+            "tickets": {},
+            "static_registered": False,
+        }
         hass.http.register_view(CamerasView())
         hass.http.register_view(DownloadTicketView())
         hass.http.register_view(StreamDownloadView())
 
-    if not frontend.async_panel_exists(hass, PANEL_PATH):
+    state = hass.data[DOMAIN]
+    if not state["static_registered"]:
         frontend_dir = Path(__file__).parent / "frontend"
         await hass.http.async_register_static_paths(
             [
@@ -39,6 +43,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 )
             ]
         )
+        state["static_registered"] = True
+
+    if not frontend.async_panel_exists(hass, PANEL_PATH):
         await panel_custom.async_register_panel(
             hass,
             webcomponent_name="frigate-recording-downloader",
@@ -54,6 +61,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload the integration."""
-    frontend.async_remove_panel(hass, PANEL_PATH, warn_if_unknown=False)
+    """Unload the integration panel.
+
+    HTTP views and the static path remain registered for the lifetime of HA;
+    retaining their state makes a subsequent config-entry reload safe.
+    """
+    frontend.async_remove_panel(hass, PANEL_PATH)
     return True
