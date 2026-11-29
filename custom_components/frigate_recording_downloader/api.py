@@ -130,11 +130,6 @@ class RecordingDatesView(HomeAssistantView):
     async def get(self, request):
         hass = request.app["hass"]
         camera = request.query.get("camera", "")
-        try:
-            start_ts = int(request.query.get("start", ""))
-            end_ts = int(request.query.get("end", ""))
-        except (TypeError, ValueError):
-            return self.json({"error": "A valid calendar date range is required."}, status=400)
 
         if not CAMERA_RE.fullmatch(camera):
             return self.json({"error": "Invalid camera name."}, status=400)
