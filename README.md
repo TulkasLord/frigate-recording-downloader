@@ -4,7 +4,11 @@ A Home Assistant custom integration that adds a sidebar panel for downloading MP
 
 ## Project status
 
-Early development / test branch. The direct Frigate MP4 endpoint and Frigate login flow have been verified against Frigate 0.17.1 with a 60-second sample. Variable-duration downloads, recording-availability checks, and a recording-aware calendar are implemented. The current UX changes require end-to-end testing on the target Home Assistant instance before a HACS release.
+Early development. The direct Frigate MP4 endpoint and Frigate login flow have been verified against Frigate 0.17.1 with a 60-second sample. Variable-duration downloads, recording-availability checks, and a recording-aware calendar are implemented. The current UX changes require end-to-end testing on the target Home Assistant instance before a HACS release.
+
+## Documentation
+
+- [Versioning guide](docs/VERSIONING.md) — learn how release numbers, development builds, beta versions, and stable releases are identified.
 
 ## Features
 
