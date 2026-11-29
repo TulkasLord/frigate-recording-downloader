@@ -136,7 +136,11 @@ class FrigateRecordingDownloader extends HTMLElement {
     });
     this.querySelector("#calendar-today").addEventListener("click", () => this._jumpToToday());
     this.querySelector("#calendar-latest").addEventListener("click", () => this._jumpToLatestRecording());
-    // Time inputs can emit input while the picker is being adjusted and change only\n    // after it is committed. Update availability on both events so future times\n    // disable the download action immediately.\n    this.querySelector("#start-time").addEventListener("input", () => this._syncStartFromCalendar());\n    this.querySelector("#start-time").addEventListener("change", () => this._syncStartFromCalendar());
+    // Time inputs can emit input while the picker is being adjusted and change only
+    // after it is committed. Update availability on both events so future times
+    // disable the download action immediately.
+    this.querySelector("#start-time").addEventListener("input", () => this._syncStartFromCalendar());
+    this.querySelector("#start-time").addEventListener("change", () => this._syncStartFromCalendar());
     duration.addEventListener("change", () => {
       this.querySelector("#custom-duration-wrap").hidden = duration.value !== "custom";
       this._updatePeriod();
