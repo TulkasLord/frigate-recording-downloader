@@ -6,6 +6,7 @@
   "issue_tracker": "https://github.com/TulkasLord/frigate-recording-downloader/issues",
   "dependencies": [
     "frontend",
+    "http",
     "panel_custom"
   ],
   "codeowners": [],
