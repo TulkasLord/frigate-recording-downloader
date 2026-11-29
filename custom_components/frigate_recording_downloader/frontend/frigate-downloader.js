@@ -95,6 +95,7 @@ class FrigateRecordingDownloader extends HTMLElement {
           <input id="username" autocomplete="username" value="admin" required>
           <label for="password">Password</label>
           <input id="password" type="password" autocomplete="current-password" required>
+          <div class="status info" id="auth-status" role="alert" aria-live="polite" hidden><ha-icon></ha-icon><span></span></div>
           <div class="actions">
             <button class="secondary" id="cancel-credentials" type="button" formnovalidate>Cancel</button>
             <button id="confirm" type="submit" value="download">Authenticate &amp; download</button>
@@ -162,8 +163,8 @@ class FrigateRecordingDownloader extends HTMLElement {
     }
   }
 
-  _setStatus(message, type = "info") {
-    const status = this.querySelector("#status");
+  _setMessage(selector, message, type = "info") {
+    const status = this.querySelector(selector);
     const icons = {
       info: "mdi:information-outline",
       success: "mdi:check-circle-outline",
@@ -174,6 +175,14 @@ class FrigateRecordingDownloader extends HTMLElement {
     status.querySelector("ha-icon").setAttribute("icon", icons[type] || icons.info);
     status.querySelector("span").textContent = message;
     status.hidden = !message;
+  }
+
+  _setStatus(message, type = "info") {
+    this._setMessage("#status", message, type);
+  }
+
+  _setAuthStatus(message, type = "info") {
+    this._setMessage("#auth-status", message, type);
   }
 
   _dateKey(date) {
@@ -289,6 +298,9 @@ class FrigateRecordingDownloader extends HTMLElement {
       note.textContent = days.size
         ? `${days.size} date${days.size === 1 ? "" : "s"} with recordings are highlighted. Dates without footage are disabled.`
         : "No recordings found in this month. Use the arrows to check another month.";
+      this._setStatus(days.size
+        ? `Found recordings on ${days.size} dates in this month.`
+        : "No recordings were found for this camera in this month. Choose another month.", days.size ? "success" : "warning");
       this._renderCalendar();
     } catch (error) {
       if (requestId !== this._calendarRequest) return;
@@ -382,6 +394,7 @@ class FrigateRecordingDownloader extends HTMLElement {
       return;
     }
     this.querySelector("#password").value = "";
+    this._setAuthStatus("", "info");
     this.querySelector("#credentials").showModal();
   }
 
@@ -395,6 +408,7 @@ class FrigateRecordingDownloader extends HTMLElement {
     const durationMinutes = this._durationMinutes();
     if (!username || !password || Number.isNaN(startDate.getTime()) || !durationMinutes) {
       this._setStatus("Enter valid credentials, a start time, and a duration from 1 minute to 24 hours.", "warning");
+      this._setAuthStatus("Enter a username, password, valid date/time, and duration.", "warning");
       return;
     }
     const start = Math.floor(startDate.getTime() / 1000);
@@ -402,6 +416,7 @@ class FrigateRecordingDownloader extends HTMLElement {
     button.disabled = true;
     button.textContent = "Authenticating…";
     this._setStatus("Authenticating with Frigate and checking available recordings…", "info");
+    this._setAuthStatus("Authenticating with Frigate…", "info");
     try {
       const response = await fetch("/api/frigate_recording_downloader/ticket", {
         method: "POST",
@@ -417,6 +432,7 @@ class FrigateRecordingDownloader extends HTMLElement {
       passwordInput.value = "";
       const data = await this._readResponse(response);
       if (!response.ok) throw new Error(data.error || `Frigate could not prepare the download (HTTP ${response.status}).`);
+      this._setAuthStatus("", "info");
       dialog.close();
 
       if (data.available_seconds < data.requested_seconds) {
@@ -431,6 +447,7 @@ class FrigateRecordingDownloader extends HTMLElement {
     } catch (error) {
       passwordInput.value = "";
       this._setStatus(error.message, "error");
+      this._setAuthStatus(error.message, "error");
     } finally {
       button.disabled = false;
       button.textContent = "Authenticate & download";
