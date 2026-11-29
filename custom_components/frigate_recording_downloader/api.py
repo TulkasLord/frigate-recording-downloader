@@ -130,14 +130,64 @@ class RecordingDatesView(HomeAssistantView):
     async def get(self, request):
         hass = request.app["hass"]
         camera = request.query.get("camera", "")
+
+        if not CAMERA_RE.fullmatch(camera):
+            return self.json({"error": "Invalid camera name."}, status=400)
+
+        if request.query.get("latest") == "1":
+            timezone_name = request.query.get("timezone", "UTC")
+            try:
+                from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+                ZoneInfo(timezone_name)
+            except (ValueError, ZoneInfoNotFoundError):
+                return self.json({"error": "Invalid timezone."}, status=400)
+
+            session = async_get_clientsession(hass)
+            camera_path = quote(camera, safe="")
+            try:
+                async with session.get(
+                    f"{FRIGATE_INTERNAL_URL}/api/{camera_path}/recordings/summary",
+                    params={"timezone": timezone_name},
+                    timeout=ClientTimeout(total=30),
+                ) as response:
+                    if response.status != 200:
+                        _LOGGER.warning(
+                            "Frigate latest-recording lookup returned HTTP %s for camera %s",
+                            response.status,
+                            camera,
+                        )
+                        return self.json(
+                            {"error": "Frigate could not retrieve the latest recording date."},
+                            status=502,
+                        )
+                    summary = await response.json()
+            except (ClientError, TimeoutError, ValueError):
+                _LOGGER.exception("Unable to retrieve latest Frigate recording date")
+                return self.json(
+                    {"error": "Could not reach Frigate to retrieve the latest recording date."},
+                    status=502,
+                )
+
+            if not isinstance(summary, list):
+                return self.json(
+                    {"error": "Frigate returned an unexpected recording summary."},
+                    status=502,
+                )
+            recorded_days = [
+                item.get("day")
+                for item in summary
+                if isinstance(item, dict)
+                and isinstance(item.get("day"), str)
+                and item.get("hours")
+            ]
+            return self.json({"latest_date": max(recorded_days) if recorded_days else None})
+
         try:
             start_ts = int(request.query.get("start", ""))
             end_ts = int(request.query.get("end", ""))
         except (TypeError, ValueError):
             return self.json({"error": "A valid calendar date range is required."}, status=400)
-
-        if not CAMERA_RE.fullmatch(camera):
-            return self.json({"error": "Invalid camera name."}, status=400)
         if start_ts < 0 or end_ts <= start_ts or end_ts - start_ts > 32 * 24 * 60 * 60:
             return self.json({"error": "Calendar range must cover no more than 32 days."}, status=400)
 
@@ -219,6 +269,28 @@ class DownloadTicketView(HomeAssistantView):
 
         if not isinstance(camera, str) or not CAMERA_RE.fullmatch(camera):
             return self.json({"error": "Invalid camera name."}, status=400)
+        if start_ts < 0 or not MIN_CLIP_SECONDS <= duration_seconds <= MAX_CLIP_SECONDS:
+            return self.json(
+                {"error": "Duration must be between 1 minute and 24 hours."},
+                status=400,
+            )
+
+        # Frigate cannot provide footage from the future. Reject future starts
+        # as an ordinary no-recordings result, and never ask Frigate to query
+        # beyond the current time (which can produce an upstream HTTP 500).
+        now = int(time.time())
+        if start_ts >= now:
+            return self.json(
+                {
+                    "error": (
+                        "No recordings are available for the selected camera and time period. "
+                        "The selected start time is in the future."
+                    )
+                },
+                status=404,
+            )
+
+        end_ts = min(start_ts + duration_seconds, now)
         if (
             not isinstance(username, str)
             or not username
@@ -226,13 +298,7 @@ class DownloadTicketView(HomeAssistantView):
             or not password
         ):
             return self.json({"error": "Frigate username and password are required."}, status=400)
-        if start_ts < 0 or not MIN_CLIP_SECONDS <= duration_seconds <= MAX_CLIP_SECONDS:
-            return self.json(
-                {"error": "Duration must be between 1 minute and 24 hours."},
-                status=400,
-            )
 
-        end_ts = start_ts + duration_seconds
         ha_session = async_get_clientsession(hass)
         try:
             async with ha_session.get(

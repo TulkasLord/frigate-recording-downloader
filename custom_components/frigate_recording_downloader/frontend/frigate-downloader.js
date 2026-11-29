@@ -30,6 +30,8 @@ class FrigateRecordingDownloader extends HTMLElement {
         .calendar-head button { flex:0 0 38px; width:38px; height:34px; margin:0; padding:0; background:var(--secondary-background-color); color:var(--primary-text-color); }
         .calendar-head button:disabled { opacity:.3; }
         .calendar-head strong { flex:1; min-width:0; text-align:center; }
+        .calendar-shortcuts { display:flex; gap:8px; margin-bottom:10px; }
+        .calendar-shortcuts button { flex:1; margin:0; padding:8px 10px; background:var(--secondary-background-color); color:var(--primary-text-color); font-size:13px; }
         .calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-template-rows:repeat(7,38px); gap:5px; text-align:center; }
         .weekday { display:flex; align-items:center; justify-content:center; color:var(--secondary-text-color); font-size:12px; padding:0; }
         .day { height:36px; margin:0; padding:0; min-width:0; width:100%; border-radius:8px; background:transparent; color:var(--primary-text-color); border:1px solid transparent; }
@@ -58,6 +60,10 @@ class FrigateRecordingDownloader extends HTMLElement {
               <button id="month-prev" type="button" aria-label="Previous month">‹</button>
               <strong id="month-label"></strong>
               <button id="month-next" type="button" aria-label="Next month">›</button>
+            </div>
+            <div class="calendar-shortcuts">
+              <button id="calendar-today" type="button">Today</button>
+              <button id="calendar-latest" type="button">Latest recording</button>
             </div>
             <div class="calendar-grid" id="calendar-grid" aria-label="Recording dates"></div>
             <p class="calendar-note" id="calendar-note">Loading recording dates…</p>
@@ -127,6 +133,8 @@ class FrigateRecordingDownloader extends HTMLElement {
         this._loadRecordingDates(false);
       }
     });
+    this.querySelector("#calendar-today").addEventListener("click", () => this._jumpToToday());
+    this.querySelector("#calendar-latest").addEventListener("click", () => this._jumpToLatestRecording());
     this.querySelector("#start-time").addEventListener("change", () => this._syncStartFromCalendar());
     duration.addEventListener("change", () => {
       this.querySelector("#custom-duration-wrap").hidden = duration.value !== "custom";
@@ -247,6 +255,7 @@ class FrigateRecordingDownloader extends HTMLElement {
     }
     // Always render six calendar weeks so month changes never move the
     // controls below the calendar up or down.
+    // Keep six fixed calendar weeks so controls below never jump.
     while (grid.children.length < 49) {
       grid.append(document.createElement("span"));
     }
@@ -256,7 +265,48 @@ class FrigateRecordingDownloader extends HTMLElement {
     }
   }
 
-  async _loadRecordingDates(resetSelection = false) {
+  _jumpToToday() {
+    const today = new Date();
+    this._calendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    this._loadRecordingDates(true, this._dateKey(today));
+  }
+
+  async _jumpToLatestRecording() {
+    const camera = this.querySelector("#camera").value;
+    const button = this.querySelector("#calendar-latest");
+    if (!camera) return;
+    button.disabled = true;
+    const requestCamera = camera;
+    try {
+      const query = new URLSearchParams({
+        camera,
+        latest: "1",
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+      });
+      const response = await fetch(`/api/frigate_recording_downloader/recordings?${query}`, {
+        headers: this._headers()
+      });
+      const data = await this._readResponse(response);
+      if (!response.ok) throw new Error(data.error || `Latest recording lookup failed (HTTP ${response.status}).`);
+      if (this.querySelector("#camera").value !== requestCamera) return;
+      if (!data.latest_date) {
+        this._setStatus("No recordings were found for this camera.", "warning");
+        return;
+      }
+      const latest = new Date(`${data.latest_date}T00:00:00`);
+      if (Number.isNaN(latest.getTime())) throw new Error("Frigate returned an invalid latest recording date.");
+      this._calendarMonth = new Date(latest.getFullYear(), latest.getMonth(), 1);
+      this._selectedDate = latest;
+      await this._loadRecordingDates(false);
+      this._setStatus(`Jumped to the latest recording date: ${latest.toLocaleDateString()}.`, "success");
+    } catch (error) {
+      this._setStatus(error.message, "error");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async _loadRecordingDates(resetSelection = false, preferredDate = null) {
     const camera = this.querySelector("#camera").value;
     const note = this.querySelector("#calendar-note");
     if (!camera) {
@@ -293,7 +343,9 @@ class FrigateRecordingDownloader extends HTMLElement {
         }
       }
       this._availableDates = days;
-      if (resetSelection || !this._selectedDate ||
+      if (preferredDate && days.has(preferredDate)) {
+        this._selectedDate = new Date(`${preferredDate}T00:00:00`);
+      } else if (resetSelection || !this._selectedDate ||
           this._selectedDate.getFullYear() !== month.getFullYear() ||
           this._selectedDate.getMonth() !== month.getMonth() ||
           !days.has(this._dateKey(this._selectedDate))) {
@@ -397,6 +449,14 @@ class FrigateRecordingDownloader extends HTMLElement {
   _askCredentials() {
     if (!this.querySelector("#camera").value || !this.querySelector("#start").value || !this._durationMinutes()) {
       this._setStatus("Select a camera, a date with recordings, a start time, and a valid duration first.", "warning");
+      return;
+    }
+    const selectedStart = new Date(this.querySelector("#start").value);
+    if (Number.isNaN(selectedStart.getTime()) || selectedStart.getTime() >= Date.now()) {
+      this._setStatus(
+        "No recordings are available for a future start time. Choose a time that has already passed.",
+        "warning"
+      );
       return;
     }
     this.querySelector("#password").value = "";
