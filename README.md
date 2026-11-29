@@ -4,7 +4,7 @@ A Home Assistant custom integration that adds a sidebar panel for downloading MP
 
 ## Project status
 
-Early development. The direct Frigate MP4 endpoint and Frigate login flow have been verified against Frigate 0.17.1 with a 60-second sample. Variable-duration downloads, recording-availability checks, and a recording-aware calendar are implemented. The current UX changes require end-to-end testing on the target Home Assistant instance before a HACS release.
+Early development. The direct Frigate MP4 endpoint and Frigate login flow have been verified against Frigate 0.17.1 with a 60-second sample. Variable-duration downloads, recording-availability checks, and a recording-aware calendar are implemented. The current UX and download flow still need broader end-to-end testing on the target Home Assistant instance before a HACS release.
 
 ## Documentation
 
@@ -33,18 +33,25 @@ Early development. The direct Frigate MP4 endpoint and Frigate login flow have b
 ## Requirements and network assumptions
 
 - Home Assistant and Frigate must be reachable from the Home Assistant backend.
-- This initial version assumes both containers share the host network namespace.
+- **The currently supported deployment requires Home Assistant and Frigate to share the same host network namespace.** The Frigate API addresses are currently fixed to loopback; configuring a separate Frigate host or port is not supported yet.
 - Camera discovery and calendar recording-date lookups use Frigate's local internal API at `http://127.0.0.1:5000`. Calendar lookups return recording intervals for the visible month; the browser maps those intervals to local calendar dates.
 - The calendar endpoint is protected by Home Assistant authentication and does not require Frigate credentials. Frigate credentials are still requested for each actual download.
 - Recording availability, authentication, and MP4 retrieval use Frigate's authenticated API at `https://127.0.0.1:8971`.
 - Frigate's port 5000 must remain restricted to local access; do not expose it to the LAN or internet.
-- Frigate's authenticated HTTPS endpoint currently uses a self-signed certificate in the verified environment. The initial implementation disables certificate verification for this loopback connection; a configurable CA/verification option is a pre-release hardening item.
+- Frigate's authenticated HTTPS endpoint currently uses a self-signed certificate in the verified environment. The initial implementation disables certificate verification for this loopback connection. **This is a known security-hardening limitation**; configurable certificate validation must be addressed before a production release.
 
 ## Install
 
 This repository is under development and is not yet ready for HACS installation. Do not publish or install it as a production integration until Home Assistant validation and end-to-end download tests have passed.
 
-For local development, copy `custom_components/frigate_recording_downloader` into the Home Assistant `custom_components` directory, restart Home Assistant, then add **Frigate Recording Downloader** through **Settings → Devices & services → Add integration**.
+For local development:
+
+1. Copy the `custom_components/frigate_recording_downloader` directory into your Home Assistant configuration's `custom_components` directory. Create `custom_components` if it does not already exist.
+2. Restart Home Assistant.
+3. In Home Assistant, go to **Settings → Devices & services → Add integration** and add **Frigate Recording Downloader**.
+4. Open **Frigate Downloads** in the sidebar. The integration currently supports one instance and requires a Home Assistant administrator.
+
+The integration does not currently provide configuration fields for the Frigate host, port, or TLS settings; it uses the loopback endpoints described above.
 
 ## Security and privacy
 
@@ -66,5 +73,5 @@ For local development, copy `custom_components/frigate_recording_downloader` int
 7. Verify plain-text/HTML and JSON error responses display readable messages; verify information, success, warning, and error status styles.
 8. Verify partial-availability and no-recordings messages, including dates with recordings but gaps in the requested time window.
 9. Test browser and mobile Companion app download behavior.
-10. Add certificate configuration, run HACS validation and Home Assistant hassfest, and complete a security review.
+10. Add certificate configuration and complete a security review.
 11. Create a tagged release and publish the repository only after the test checklist passes.
