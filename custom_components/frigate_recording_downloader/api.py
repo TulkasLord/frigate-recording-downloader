@@ -15,8 +15,8 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 _LOGGER = logging.getLogger(__name__)
 
 # HA and Frigate share the host network in the documented deployment.
-FRIGATE_INTERNAL_URL = "http://localhost:5000"
-FRIGATE_AUTH_URL = "https://localhost:8971"
+FRIGATE_INTERNAL_URL = "http://127.0.0.1:5000"
+FRIGATE_AUTH_URL = "https://127.0.0.1:8971"
 TICKET_TTL_SECONDS = 300
 MAX_CLIP_SECONDS = 3600
 CAMERA_RE = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
