@@ -138,6 +138,61 @@ class RecordingDatesView(HomeAssistantView):
 
         if not CAMERA_RE.fullmatch(camera):
             return self.json({"error": "Invalid camera name."}, status=400)
+
+        if request.query.get("latest") == "1":
+            timezone_name = request.query.get("timezone", "UTC")
+            try:
+                from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+                ZoneInfo(timezone_name)
+            except (ValueError, ZoneInfoNotFoundError):
+                return self.json({"error": "Invalid timezone."}, status=400)
+
+            session = async_get_clientsession(hass)
+            camera_path = quote(camera, safe="")
+            try:
+                async with session.get(
+                    f"{FRIGATE_INTERNAL_URL}/api/{camera_path}/recordings/summary",
+                    params={"timezone": timezone_name},
+                    timeout=ClientTimeout(total=30),
+                ) as response:
+                    if response.status != 200:
+                        _LOGGER.warning(
+                            "Frigate latest-recording lookup returned HTTP %s for camera %s",
+                            response.status,
+                            camera,
+                        )
+                        return self.json(
+                            {"error": "Frigate could not retrieve the latest recording date."},
+                            status=502,
+                        )
+                    summary = await response.json()
+            except (ClientError, TimeoutError, ValueError):
+                _LOGGER.exception("Unable to retrieve latest Frigate recording date")
+                return self.json(
+                    {"error": "Could not reach Frigate to retrieve the latest recording date."},
+                    status=502,
+                )
+
+            if not isinstance(summary, list):
+                return self.json(
+                    {"error": "Frigate returned an unexpected recording summary."},
+                    status=502,
+                )
+            recorded_days = [
+                item.get("day")
+                for item in summary
+                if isinstance(item, dict)
+                and isinstance(item.get("day"), str)
+                and item.get("hours")
+            ]
+            return self.json({"latest_date": max(recorded_days) if recorded_days else None})
+
+        try:
+            start_ts = int(request.query.get("start", ""))
+            end_ts = int(request.query.get("end", ""))
+        except (TypeError, ValueError):
+            return self.json({"error": "A valid calendar date range is required."}, status=400)
         if start_ts < 0 or end_ts <= start_ts or end_ts - start_ts > 32 * 24 * 60 * 60:
             return self.json({"error": "Calendar range must cover no more than 32 days."}, status=400)
 
