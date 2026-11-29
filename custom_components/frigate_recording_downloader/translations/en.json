@@ -14,7 +14,9 @@
     "error": {
       "invalid_url": "Enter a valid HTTP or HTTPS base URL without a path.",
       "cannot_connect": "Could not reach this Frigate endpoint. Check the address, port, and network access.",
-      "invalid_response": "The internal endpoint responded, but did not return a valid Frigate camera configuration."
+      "invalid_response": "The internal endpoint responded, but did not return a valid Frigate camera configuration.",
+      "certificate_error": "HTTPS certificate verification failed. The certificate may be self-signed, expired, or not trusted by Home Assistant. If this is intentional on your trusted network, disable certificate verification.",
+      "tls_error": "The HTTPS/TLS connection failed. Check the certificate and TLS configuration for this endpoint."
     },
     "abort": {
       "single_instance_allowed": "Only one instance is supported."
@@ -35,7 +37,9 @@
     "error": {
       "invalid_url": "Enter a valid HTTP or HTTPS base URL without a path.",
       "cannot_connect": "Could not reach this Frigate endpoint. Check the address, port, and network access.",
-      "invalid_response": "The internal endpoint responded, but did not return a valid Frigate camera configuration."
+      "invalid_response": "The internal endpoint responded, but did not return a valid Frigate camera configuration.",
+      "certificate_error": "HTTPS certificate verification failed. The certificate may be self-signed, expired, or not trusted by Home Assistant. If this is intentional on your trusted network, disable certificate verification.",
+      "tls_error": "The HTTPS/TLS connection failed. Check the certificate and TLS configuration for this endpoint."
     }
   }
 }
