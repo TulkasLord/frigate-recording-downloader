@@ -440,7 +440,13 @@ class FrigateRecordingDownloader extends HTMLElement {
       period.textContent += periodStart >= now
         ? " — This start time is in the future."
         : " — No recordings are available during this period.";
+      this._periodUnavailable = true;
       this._setStatus("No recordings are available for the selected time period. Choose a time that overlaps recorded footage.", "info");
+    } else if (this._periodUnavailable) {
+      // Clear only the availability message set by this validator. Do not erase
+      // unrelated camera/calendar feedback or download/authentication results.
+      this._periodUnavailable = false;
+      this._setStatus("", "info");
     }
   }
 
