@@ -21,10 +21,10 @@ class FrigateRecordingDownloader extends HTMLElement {
         .status { display:flex; align-items:flex-start; gap:10px; margin-top:18px; padding:13px 15px; border:1px solid transparent; border-radius:9px; white-space:pre-wrap; line-height:1.45; }
         .status[hidden] { display:none; }
         .status ha-icon { flex:0 0 20px; --mdc-icon-size:20px; margin-top:1px; }
-        .status.info { color:var(--info-color, #0969da); background:var(--info-color, #0969da)12; border-color:var(--info-color, #0969da)55; }
-        .status.success { color:var(--success-color, #1a7f37); background:var(--success-color, #1a7f37)12; border-color:var(--success-color, #1a7f37)55; }
-        .status.warning { color:var(--warning-color, #9a6700); background:var(--warning-color, #d29922)18; border-color:var(--warning-color, #d29922)66; }
-        .status.error { color:var(--error-color, #cf222e); background:var(--error-color, #cf222e)12; border-color:var(--error-color, #cf222e)55; }
+        .status.info { color:var(--info-color, #0969da); background:color-mix(in srgb, var(--info-color, #0969da) 12%, transparent); border-color:color-mix(in srgb, var(--info-color, #0969da) 55%, transparent); }
+        .status.success { color:var(--success-color, #1a7f37); background:color-mix(in srgb, var(--success-color, #1a7f37) 12%, transparent); border-color:color-mix(in srgb, var(--success-color, #1a7f37) 55%, transparent); }
+        .status.warning { color:var(--warning-color, #9a6700); background:color-mix(in srgb, var(--warning-color, #d29922) 18%, transparent); border-color:color-mix(in srgb, var(--warning-color, #d29922) 66%, transparent); }
+        .status.error { color:var(--error-color, #cf222e); background:color-mix(in srgb, var(--error-color, #cf222e) 12%, transparent); border-color:color-mix(in srgb, var(--error-color, #cf222e) 55%, transparent); }
         .calendar { border:1px solid var(--divider-color); border-radius:10px; padding:12px; }
         .calendar-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
         .calendar-head button { margin:0; padding:7px 11px; background:var(--secondary-background-color); color:var(--primary-text-color); }
@@ -108,6 +108,7 @@ class FrigateRecordingDownloader extends HTMLElement {
     const defaultStart = new Date();
     defaultStart.setMinutes(0, 0, 0);
     defaultStart.setHours(defaultStart.getHours() - 1);
+    this.querySelector("#start-time").value = `${String(defaultStart.getHours()).padStart(2, "0")}:${String(defaultStart.getMinutes()).padStart(2, "0")}`;
     this._calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     this._selectedDate = null;
     this._availableDates = new Set();
@@ -278,9 +279,9 @@ class FrigateRecordingDownloader extends HTMLElement {
       }
       this._availableDates = days;
       if (resetSelection || !this._selectedDate ||
-          (this._selectedDate.getFullYear() === month.getFullYear() &&
-           this._selectedDate.getMonth() === month.getMonth() &&
-           !days.has(this._dateKey(this._selectedDate)))) {
+          this._selectedDate.getFullYear() !== month.getFullYear() ||
+          this._selectedDate.getMonth() !== month.getMonth() ||
+          !days.has(this._dateKey(this._selectedDate))) {
         const latest = [...days].sort().at(-1);
         this._selectedDate = latest ? new Date(`${latest}T00:00:00`) : null;
       }
@@ -387,14 +388,13 @@ class FrigateRecordingDownloader extends HTMLElement {
   async _createTicket() {
     const dialog = this.querySelector("#credentials");
     const button = this.querySelector("#confirm");
-    const status = this.querySelector("#status");
     const passwordInput = this.querySelector("#password");
     const password = passwordInput.value;
     const username = this.querySelector("#username").value;
     const startDate = new Date(this.querySelector("#start").value);
     const durationMinutes = this._durationMinutes();
     if (!username || !password || Number.isNaN(startDate.getTime()) || !durationMinutes) {
-      status.textContent = "Enter valid credentials, a start time, and a duration from 1 minute to 24 hours.";
+      this._setStatus("Enter valid credentials, a start time, and a duration from 1 minute to 24 hours.", "warning");
       return;
     }
     const start = Math.floor(startDate.getTime() / 1000);
