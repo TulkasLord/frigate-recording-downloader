@@ -14,6 +14,8 @@ jobs:
           python-version: "3.13"
       - name: Compile integration modules
         run: python -m compileall -q custom_components
+      - name: Check frontend JavaScript syntax
+        run: node --check custom_components/frigate_recording_downloader/frontend/frigate-downloader.js
       - name: Validate JSON metadata
         run: |
           python - <<'PY'
