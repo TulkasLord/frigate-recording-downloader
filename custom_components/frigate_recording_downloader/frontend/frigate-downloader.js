@@ -120,6 +120,7 @@ class FrigateRecordingDownloader extends HTMLElement {
     this._calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     this._selectedDate = null;
     this._availableDates = new Set();
+    this._recordingIntervals = [];
     this._calendarRequest = 0;
     this.querySelector("#month-prev").addEventListener("click", () => {
       this._calendarMonth = new Date(this._calendarMonth.getFullYear(), this._calendarMonth.getMonth() - 1, 1);
@@ -296,7 +297,7 @@ class FrigateRecordingDownloader extends HTMLElement {
       this._calendarMonth = new Date(latest.getFullYear(), latest.getMonth(), 1);
       this._selectedDate = latest;
       await this._loadRecordingDates(false);
-      this._setStatus(`Jumped to the latest recording date: ${latest.toLocaleDateString()}.`, "success");
+      this._setStatus(`Showing the latest recording date: ${latest.toLocaleDateString()}. Select a time with available footage to download.`, "info");
     } catch (error) {
       this._setStatus(error.message, "error");
     } finally {
@@ -309,6 +310,8 @@ class FrigateRecordingDownloader extends HTMLElement {
     const note = this.querySelector("#calendar-note");
     if (!camera) {
       this._availableDates = new Set();
+      this._recordingIntervals = [];
+      this._updatePeriod();
       this._renderCalendar();
       return;
     }
@@ -320,6 +323,8 @@ class FrigateRecordingDownloader extends HTMLElement {
     const end = Math.floor(monthEnd.getTime() / 1000);
     note.textContent = "Checking Frigate recording dates…";
     this._availableDates = new Set();
+    this._recordingIntervals = [];
+    this._updatePeriod();
     this._renderCalendar();
     try {
       const query = new URLSearchParams({ camera, start: String(start), end: String(end) });
@@ -330,6 +335,7 @@ class FrigateRecordingDownloader extends HTMLElement {
       if (!response.ok) throw new Error(data.error || `Recording date lookup failed (HTTP ${response.status}).`);
       if (requestId !== this._calendarRequest) return;
       const intervals = Array.isArray(data.intervals) ? data.intervals : [];
+      this._recordingIntervals = intervals;
       const days = new Set();
       const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
       for (let day = 1; day <= daysInMonth; day++) {
@@ -417,7 +423,21 @@ class FrigateRecordingDownloader extends HTMLElement {
     downloadButton.textContent = minutes === 60
       ? "Download one-hour MP4"
       : `Download ${this._formatDuration(minutes * 60)} MP4`;
-    downloadButton.disabled = false;
+
+    const now = Date.now();
+    const periodStart = startDate.getTime() / 1000;
+    const periodEnd = Math.min(endDate.getTime() / 1000, now / 1000);
+    const hasFootage = periodStart < now && this._recordingIntervals.some(interval =>
+      Array.isArray(interval) && interval.length >= 2 &&
+      Number(interval[0]) < periodEnd && Number(interval[1]) > periodStart
+    );
+    downloadButton.disabled = !hasFootage;
+    if (!hasFootage) {
+      period.textContent += periodStart >= now
+        ? " — This start time is in the future."
+        : " — No recordings are available during this period.";
+      this._setStatus("No recordings are available for the selected time period. Choose a time that overlaps recorded footage.", "info");
+    }
   }
 
   async _loadCameras() {
