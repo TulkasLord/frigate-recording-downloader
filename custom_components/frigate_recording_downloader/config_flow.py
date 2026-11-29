@@ -4,7 +4,12 @@ from __future__ import annotations
 from urllib.parse import urlsplit, urlunsplit
 
 import voluptuous as vol
-from aiohttp import ClientError, ClientTimeout
+from aiohttp import (
+    ClientConnectorCertificateError,
+    ClientError,
+    ClientSSLError,
+    ClientTimeout,
+)
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import callback
@@ -96,6 +101,10 @@ async def _validate_connection(hass, user_input: dict) -> tuple[dict, dict]:
                         config.get("cameras"), dict
                     ):
                         errors[CONF_INTERNAL_URL] = "invalid_response"
+    except ClientConnectorCertificateError:
+        errors[CONF_INTERNAL_URL] = "certificate_error"
+    except ClientSSLError:
+        errors[CONF_INTERNAL_URL] = "tls_error"
     except (ClientError, TimeoutError):
         errors[CONF_INTERNAL_URL] = "cannot_connect"
 
@@ -108,6 +117,10 @@ async def _validate_connection(hass, user_input: dict) -> tuple[dict, dict]:
         ) as response:
             if response.status >= 500 or response.status == 404:
                 errors[CONF_AUTH_URL] = "cannot_connect"
+    except ClientConnectorCertificateError:
+        errors[CONF_AUTH_URL] = "certificate_error"
+    except ClientSSLError:
+        errors[CONF_AUTH_URL] = "tls_error"
     except (ClientError, TimeoutError):
         errors[CONF_AUTH_URL] = "cannot_connect"
 
