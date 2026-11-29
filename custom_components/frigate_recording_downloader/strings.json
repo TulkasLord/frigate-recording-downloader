@@ -2,12 +2,38 @@
   "config": {
     "step": {
       "user": {
-        "title": "Frigate Recording Downloader",
-        "description": "Add the sidebar panel for downloading recordings from Frigate."
+        "title": "Frigate connection",
+        "description": "Enter the base URLs for Frigate's internal API and authenticated API. The default values match the documented shared-network setup.",
+        "data": {
+          "internal_url": "Internal API URL (camera discovery and calendar)",
+          "auth_url": "Authenticated API URL (login and MP4 downloads)"
+        }
       }
+    },
+    "error": {
+      "invalid_url": "Enter a valid HTTP or HTTPS base URL without a path.",
+      "cannot_connect": "Could not connect to this Frigate endpoint. Check the address, port, and network access.",
+      "invalid_response": "The internal endpoint responded, but did not return a valid Frigate camera configuration."
     },
     "abort": {
       "single_instance_allowed": "Only one instance is supported."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Frigate connection settings",
+        "description": "Update the Frigate endpoint URLs. The integration tests both endpoints before saving.",
+        "data": {
+          "internal_url": "Internal API URL (camera discovery and calendar)",
+          "auth_url": "Authenticated API URL (login and MP4 downloads)"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Enter a valid HTTP or HTTPS base URL without a path.",
+      "cannot_connect": "Could not connect to this Frigate endpoint. Check the address, port, and network access.",
+      "invalid_response": "The internal endpoint responded, but did not return a valid Frigate camera configuration."
     }
   }
 }
