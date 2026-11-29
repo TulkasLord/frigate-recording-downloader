@@ -13,7 +13,7 @@ from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, w
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import get_frigate_urls
+from .const import get_frigate_settings
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -94,11 +94,12 @@ class CamerasView(HomeAssistantView):
 
     async def get(self, request):
         hass = request.app["hass"]
-        internal_url, _ = get_frigate_urls(hass)
+        internal_url, _, verify_ssl = get_frigate_settings(hass)
         session = async_get_clientsession(hass)
         try:
             async with session.get(
                 f"{internal_url}/api/config",
+                ssl=verify_ssl,
                 timeout=ClientTimeout(total=15),
             ) as response:
                 if response.status != 200:
@@ -134,7 +135,7 @@ class RecordingDatesView(HomeAssistantView):
         if not CAMERA_RE.fullmatch(camera):
             return self.json({"error": "Invalid camera name."}, status=400)
 
-        internal_url, _ = get_frigate_urls(hass)
+        internal_url, _, verify_ssl = get_frigate_settings(hass)
 
         if request.query.get("latest") == "1":
             timezone_name = request.query.get("timezone", "UTC")
@@ -151,6 +152,7 @@ class RecordingDatesView(HomeAssistantView):
                 async with session.get(
                     f"{internal_url}/api/{camera_path}/recordings/summary",
                     params={"timezone": timezone_name},
+                    ssl=verify_ssl,
                     timeout=ClientTimeout(total=30),
                 ) as response:
                     if response.status != 200:
@@ -199,6 +201,7 @@ class RecordingDatesView(HomeAssistantView):
             async with session.get(
                 f"{internal_url}/api/{camera_path}/recordings",
                 params={"after": start_ts, "before": end_ts},
+                ssl=verify_ssl,
                 timeout=ClientTimeout(total=30),
             ) as response:
                 if response.status != 200:
@@ -301,11 +304,12 @@ class DownloadTicketView(HomeAssistantView):
         ):
             return self.json({"error": "Frigate username and password are required."}, status=400)
 
-        internal_url, auth_url = get_frigate_urls(hass)
+        internal_url, auth_url, verify_ssl = get_frigate_settings(hass)
         ha_session = async_get_clientsession(hass)
         try:
             async with ha_session.get(
                 f"{internal_url}/api/config",
+                ssl=verify_ssl,
                 timeout=ClientTimeout(total=15),
             ) as cfg_response:
                 if cfg_response.status != 200:
@@ -322,7 +326,7 @@ class DownloadTicketView(HomeAssistantView):
                 async with frigate_session.post(
                     f"{auth_url}/api/login",
                     json={"user": username, "password": password},
-                    ssl=False,
+                    ssl=verify_ssl,
                     timeout=ClientTimeout(total=20),
                 ) as login_response:
                     if login_response.status != 200:
@@ -343,7 +347,7 @@ class DownloadTicketView(HomeAssistantView):
                     f"{auth_url}/api/{camera_path}/recordings",
                     params={"after": start_ts, "before": end_ts},
                     headers={"Cookie": frigate_cookie},
-                    ssl=False,
+                    ssl=verify_ssl,
                     timeout=ClientTimeout(total=30),
                 ) as recordings_response:
                     if recordings_response.status != 200:
@@ -417,7 +421,7 @@ class StreamDownloadView(HomeAssistantView):
 
     async def get(self, request, ticket):
         hass = request.app["hass"]
-        _, auth_url = get_frigate_urls(hass)
+        _, auth_url, verify_ssl = get_frigate_settings(hass)
         tickets = _tickets(hass)
         _prune_tickets(tickets)
         item = tickets.pop(ticket, None)  # Consume before making the upstream request.
@@ -438,7 +442,7 @@ class StreamDownloadView(HomeAssistantView):
                 async with frigate_session.get(
                     clip_url,
                     headers={"Cookie": item["cookie"]},
-                    ssl=False,
+                    ssl=verify_ssl,
                     timeout=ClientTimeout(total=None, sock_connect=30),
                 ) as upstream:
                     if upstream.status != 200:
