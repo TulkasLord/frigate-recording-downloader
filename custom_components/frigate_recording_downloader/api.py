@@ -40,7 +40,8 @@ def _available_recording_seconds(recordings, start_ts, end_ts):
     if not isinstance(recordings, list):
         raise ValueError("Frigate returned an unexpected recordings response.")
 
-    intervals = []
+    intervals_by_stream = {"main": [], "sub": []}
+    other_intervals = []
     for recording in recordings:
         if not isinstance(recording, dict):
             raise ValueError("Frigate returned an invalid recording entry.")
@@ -54,7 +55,21 @@ def _available_recording_seconds(recordings, start_ts, end_ts):
         clipped_start = max(float(start_ts), segment_start)
         clipped_end = min(float(end_ts), segment_end)
         if clipped_end > clipped_start:
-            intervals.append((clipped_start, clipped_end))
+            stream_type = recording.get("stream_type")
+            interval = (clipped_start, clipped_end)
+            if stream_type in intervals_by_stream:
+                intervals_by_stream[stream_type].append(interval)
+            else:
+                other_intervals.append(interval)
+
+    # Frigate's clip endpoint prefers main-stream recordings and only falls
+    # back to sub-stream recordings when no main-stream segments are present.
+    if intervals_by_stream["main"]:
+        intervals = intervals_by_stream["main"]
+    elif intervals_by_stream["sub"]:
+        intervals = intervals_by_stream["sub"]
+    else:
+        intervals = other_intervals
 
     if not intervals:
         return 0, 0
