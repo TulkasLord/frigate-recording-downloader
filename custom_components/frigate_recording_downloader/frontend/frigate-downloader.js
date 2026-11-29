@@ -253,6 +253,8 @@ class FrigateRecordingDownloader extends HTMLElement {
       });
       grid.append(button);
     }
+    // Always render six calendar weeks so month changes never move the
+    // controls below the calendar up or down.
     // Keep six fixed calendar weeks so controls below never jump.
     while (grid.children.length < 49) {
       grid.append(document.createElement("span"));
