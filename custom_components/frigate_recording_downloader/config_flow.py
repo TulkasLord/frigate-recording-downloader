@@ -119,14 +119,11 @@ class FrigateRecordingDownloaderConfigFlow(
     @callback
     def async_get_options_flow(config_entry: ConfigEntry):
         """Get the options flow for an existing entry."""
-        return FrigateRecordingDownloaderOptionsFlow(config_entry)
+        return FrigateRecordingDownloaderOptionsFlow()
 
 
 class FrigateRecordingDownloaderOptionsFlow(config_entries.OptionsFlow):
     """Manage Frigate connection settings."""
-
-    def __init__(self, config_entry: ConfigEntry) -> None:
-        self.config_entry = config_entry
 
     async def async_step_init(self, user_input=None) -> FlowResult:
         """Update Frigate endpoints and verify connectivity."""
