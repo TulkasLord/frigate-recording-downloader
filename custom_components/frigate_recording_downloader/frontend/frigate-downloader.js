@@ -18,8 +18,11 @@ class FrigateRecordingDownloader extends HTMLElement {
         button { margin-top:22px; padding:12px 18px; border:0; border-radius:8px; background:var(--primary-color); color:white; font:inherit; font-weight:600; cursor:pointer; }
         button:disabled { opacity:.5; cursor:default; }
         .muted { font-size:13px; }
-        .status { display:flex; align-items:flex-start; gap:10px; margin-top:18px; padding:13px 15px; border:1px solid transparent; border-radius:9px; white-space:pre-wrap; line-height:1.45; }
-        .status[hidden] { display:none; }
+        .status { box-sizing:border-box; display:flex; align-items:flex-start; gap:10px; min-height:5.5em; margin-top:18px; padding:13px 15px; border:1px solid transparent; border-radius:9px; white-space:pre-wrap; line-height:1.45; }
+        /* Keep the feedback area in the layout while empty so status changes do not move the form. */
+        .status[hidden] { display:flex; visibility:hidden; }
+        #period { min-height:4.5em; }
+        #download { min-height:46px; }
         .status ha-icon { flex:0 0 20px; --mdc-icon-size:20px; margin-top:1px; }
         .status.info { color:var(--info-color, #0969da); background:color-mix(in srgb, var(--info-color, #0969da) 12%, transparent); border-color:color-mix(in srgb, var(--info-color, #0969da) 55%, transparent); }
         .status.success { color:var(--success-color, #1a7f37); background:color-mix(in srgb, var(--success-color, #1a7f37) 12%, transparent); border-color:color-mix(in srgb, var(--success-color, #1a7f37) 55%, transparent); }
