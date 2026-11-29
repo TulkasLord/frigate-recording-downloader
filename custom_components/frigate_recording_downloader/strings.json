@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Frigate Recording Downloader",
+        "description": "Add the sidebar panel for downloading recordings from Frigate."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Only one instance is supported."
+    }
+  }
+}
