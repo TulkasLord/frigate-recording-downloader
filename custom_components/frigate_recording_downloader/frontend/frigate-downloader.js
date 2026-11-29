@@ -38,7 +38,7 @@ class FrigateRecordingDownloader extends HTMLElement {
         .day.available { background:var(--primary-color); color:white; }
         .day.selected { outline:2px solid var(--primary-text-color); outline-offset:1px; }
         .day:disabled { opacity:.22; cursor:default; }
-        .calendar-note { font-size:12px; margin:10px 0 0; }
+        .calendar-note { box-sizing:border-box; min-height:34px; font-size:12px; line-height:1.4; margin:10px 0 0; }
         .time-row { display:grid; grid-template-columns:1fr; }
         dialog { border:0; border-radius:12px; width:min(420px, calc(100% - 40px)); background:var(--card-background-color); color:var(--primary-text-color); box-shadow:0 12px 40px #0005; }
         dialog::backdrop { background:#0008; }
@@ -252,6 +252,10 @@ class FrigateRecordingDownloader extends HTMLElement {
         note.textContent = "Selected date has Frigate recordings.";
       });
       grid.append(button);
+    }
+    // Keep six fixed calendar weeks so controls below never jump.
+    while (grid.children.length < 49) {
+      grid.append(document.createElement("span"));
     }
     prev.disabled = false;
     if (!this._availableDates.size && note.textContent === "Loading recording dates…") {
