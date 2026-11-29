@@ -38,8 +38,8 @@ Early development. The direct Frigate MP4 endpoint and Frigate login flow have b
 - Camera discovery and calendar recording-date lookups use the internal API URL. The calendar endpoint is protected by Home Assistant authentication and does not require Frigate credentials.
 - Recording availability, authentication, and MP4 retrieval use the authenticated API URL. Frigate credentials are requested for each actual download and are not saved.
 - Both URLs can be changed later through the integration's **Configure** (gear) action. The integration tests both endpoints before saving connection settings.
+- The **Verify HTTPS certificates** setting controls certificate verification for both Frigate endpoints. Enable it when Frigate uses a certificate trusted by Home Assistant. Disable it only when using a self-signed certificate on a trusted network. The setting has no effect on plain HTTP URLs.
 - Use an isolated, trusted network for HTTP connections. Do not expose Frigate's unauthenticated internal API to the internet.
-- **TLS limitation:** certificate verification for the authenticated endpoint is still disabled to preserve compatibility with the currently verified self-signed Frigate certificate. Configurable certificate verification is planned before a production release.
 
 ## Install
 
@@ -52,7 +52,7 @@ For local development:
 3. In Home Assistant, go to **Settings → Devices & services → Add integration** and add **Frigate Recording Downloader**.
 4. Open **Frigate Downloads** in the sidebar. The integration currently supports one instance and requires a Home Assistant administrator.
 
-Initial setup asks for both Frigate base URLs. The defaults match the currently verified installation; enter different URLs if Frigate is reachable elsewhere. Use the integration's gear icon to update these settings later. TLS certificate verification settings are not configurable yet.
+Initial setup asks for both Frigate base URLs and whether HTTPS certificates should be verified. The default keeps compatibility with existing self-signed local Frigate setups. Use the integration's gear icon to update these settings later.
 
 ## Security and privacy
 
@@ -74,8 +74,8 @@ Initial setup asks for both Frigate base URLs. The defaults match the currently 
 7. Verify plain-text/HTML and JSON error responses display readable messages; verify information, success, warning, and error status styles.
 8. Verify partial-availability and no-recordings messages, including dates with recordings but gaps in the requested time window.
 9. Test browser and mobile Companion app download behavior.
-10. Add certificate configuration and complete a security review.
-11. Create a tagged release and publish the repository only after the test checklist passes.
+10. Test both TLS modes: trusted certificates with verification enabled, and self-signed certificates with verification disabled. Confirm HTTP endpoints continue to work.
+11. Complete a security review, create a tagged release, and publish the repository only after the test checklist passes.
 
 ## License
 
