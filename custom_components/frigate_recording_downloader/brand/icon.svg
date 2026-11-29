@@ -1,15 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<defs><linearGradient id="m" x2="0" y2="1"><stop stop-color="#f5f6f8"/><stop offset="1" stop-color="#7e8794"/></linearGradient><linearGradient id="b" x2="0" y2="1"><stop stop-color="#252a32"/><stop offset="1" stop-color="#080a0e"/></linearGradient></defs>
-<rect width="512" height="512" rx="76" fill="url(#b)"/>
-<g fill="none" stroke="url(#m)" stroke-width="23" stroke-linejoin="round" stroke-linecap="round">
-<path d="M92 164 246 99q22-9 40 7l94 83-155 71q-22 10-39-8l-94-88z"/>
-<path d="m111 171 0 88q0 25 25 25h120q24 0 24-25v-13"/>
-<path d="M374 188h42v89h-42"/>
-<path d="M82 342h210v103H82z"/>
-<path d="M82 368h-18v18h18m0 25h-18v18h18"/>
-<path d="M170 369v50l48-25z" fill="url(#m)"/>
-<path d="M352 316v82m-38-38 38 38 38-38M303 418v25h98v-25"/>
-</g>
-<circle cx="165" cy="203" r="34" fill="none" stroke="url(#m)" stroke-width="17"/>
-<circle cx="165" cy="203" r="9" fill="#f5f6f8"/>
+  <defs>
+    <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f5f6f8"/>
+      <stop offset="1" stop-color="#7e8794"/>
+    </linearGradient>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#252a32"/>
+      <stop offset="1" stop-color="#080a0e"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="76" fill="url(#background)"/>
+
+  <!-- CCTV bullet camera -->
+  <g fill="none" stroke="url(#silver)" stroke-width="22"
+     stroke-linecap="round" stroke-linejoin="round">
+    <!-- Camera housing -->
+    <path d="M112 126h203q25 0 37 21l23 40q9 16-8 27l-35 23q-13 9-29 9H126q-24 0-24-24v-72q0-24 10-24z"/>
+    <!-- Front lens barrel -->
+    <path d="M350 170h34q19 0 19 19v28q0 18-19 18h-34"/>
+    <path d="M389 178h16m-16 49h16"/>
+    <!-- Rear cap -->
+    <path d="M112 143q-21 8-21 31v35q0 20 21 29"/>
+    <!-- Sun shield -->
+    <path d="M123 112h199l25 17H115z"/>
+    <!-- Mounting bracket -->
+    <path d="M220 247v34l-28 27"/>
+    <path d="M175 310h74"/>
+    <path d="M186 310v17m52-17v17"/>
+  </g>
+
+  <!-- Download arrow -->
+  <g fill="none" stroke="url(#silver)" stroke-width="24"
+     stroke-linecap="round" stroke-linejoin="round">
+    <path d="M353 300v105"/>
+    <path d="m311 365 42 43 42-43"/>
+    <path d="M292 430v17q0 12 12 12h98q12 0 12-12v-17"/>
+  </g>
 </svg>
