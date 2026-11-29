@@ -10,6 +10,7 @@ Early development / test branch. The direct Frigate MP4 endpoint and Frigate log
 
 - Discover cameras dynamically from Frigate.
 - Browse a calendar that highlights dates with recordings for the selected camera and disables dates without footage.
+- Use **Today** to jump to the current month or **Latest recording** to jump directly to the most recent date with footage for the selected camera.
 - Select a start time independently from the recording date.
 - Choose a quick duration (5, 10, 15, or 30 minutes; 1 or 2 hours) or enter a custom duration from 1 minute to 24 hours.
 - Check Frigate's recording segments for the requested interval before creating a download.
