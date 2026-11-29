@@ -3,10 +3,11 @@
     "step": {
       "user": {
         "title": "Frigate connection",
-        "description": "Enter the base URLs for Frigate's internal API and authenticated API. The default values match the documented shared-network setup.",
+        "description": "Enter the base URLs for Frigate's internal API and authenticated API. Enable certificate verification for HTTPS endpoints with certificates trusted by Home Assistant. Disable it only for self-signed certificates on a trusted network.",
         "data": {
           "internal_url": "Internal API URL (camera discovery and calendar)",
-          "auth_url": "Authenticated API URL (login and MP4 downloads)"
+          "auth_url": "Authenticated API URL (login and MP4 downloads)",
+          "verify_ssl": "Verify HTTPS certificates"
         }
       }
     },
@@ -23,10 +24,11 @@
     "step": {
       "init": {
         "title": "Frigate connection settings",
-        "description": "Update the Frigate endpoint URLs. The integration tests both endpoints before saving.",
+        "description": "Enter the base URLs for Frigate's internal API and authenticated API. Enable certificate verification for HTTPS endpoints with certificates trusted by Home Assistant. Disable it only for self-signed certificates on a trusted network.",
         "data": {
           "internal_url": "Internal API URL (camera discovery and calendar)",
-          "auth_url": "Authenticated API URL (login and MP4 downloads)"
+          "auth_url": "Authenticated API URL (login and MP4 downloads)",
+          "verify_ssl": "Verify HTTPS certificates"
         }
       }
     },
