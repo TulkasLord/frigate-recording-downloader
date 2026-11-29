@@ -393,6 +393,14 @@ class FrigateRecordingDownloader extends HTMLElement {
       this._setStatus("Select a camera, a date with recordings, a start time, and a valid duration first.", "warning");
       return;
     }
+    const selectedStart = new Date(this.querySelector("#start").value);
+    if (Number.isNaN(selectedStart.getTime()) || selectedStart.getTime() >= Date.now()) {
+      this._setStatus(
+        "No recordings are available for a future start time. Choose a time that has already passed.",
+        "warning"
+      );
+      return;
+    }
     this.querySelector("#password").value = "";
     this._setAuthStatus("", "info");
     this.querySelector("#credentials").showModal();
