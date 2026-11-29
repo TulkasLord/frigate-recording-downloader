@@ -21,8 +21,8 @@ Early development. The direct Frigate MP4 endpoint and Frigate login flow have b
 
 - Home Assistant and Frigate must be reachable from the Home Assistant backend.
 - This initial version assumes both containers share the host network namespace.
-- Camera discovery uses Frigate's local internal API at `http://localhost:5000`.
-- Authentication and MP4 retrieval use Frigate's authenticated API at `https://localhost:8971`.
+- Camera discovery uses Frigate's local internal API at `http://127.0.0.1:5000`.
+- Authentication and MP4 retrieval use Frigate's authenticated API at `https://127.0.0.1:8971`.
 - Frigate's port 5000 must remain restricted to local access; do not expose it to the LAN or internet.
 - Frigate's authenticated HTTPS endpoint currently uses a self-signed certificate in the verified environment. The initial implementation disables certificate verification for this loopback connection; a configurable CA/verification option is a pre-release hardening item.
 
