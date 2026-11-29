@@ -7,10 +7,13 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 
 from .api import CamerasView, DownloadTicketView, StreamDownloadView
 
 DOMAIN = "frigate_recording_downloader"
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
 PANEL_PATH = DOMAIN
 STATIC_PATH = f"/{DOMAIN}_static"
 
