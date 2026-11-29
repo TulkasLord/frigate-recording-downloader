@@ -33,12 +33,13 @@ Early development. The direct Frigate MP4 endpoint and Frigate login flow have b
 ## Requirements and network assumptions
 
 - Home Assistant and Frigate must be reachable from the Home Assistant backend.
-- **The currently supported deployment requires Home Assistant and Frigate to share the same host network namespace.** The Frigate API addresses are currently fixed to loopback; configuring a separate Frigate host or port is not supported yet.
-- Camera discovery and calendar recording-date lookups use Frigate's local internal API at `http://127.0.0.1:5000`. Calendar lookups return recording intervals for the visible month; the browser maps those intervals to local calendar dates.
-- The calendar endpoint is protected by Home Assistant authentication and does not require Frigate credentials. Frigate credentials are still requested for each actual download.
-- Recording availability, authentication, and MP4 retrieval use Frigate's authenticated API at `https://127.0.0.1:8971`.
-- Frigate's port 5000 must remain restricted to local access; do not expose it to the LAN or internet.
-- Frigate's authenticated HTTPS endpoint currently uses a self-signed certificate in the verified environment. The initial implementation disables certificate verification for this loopback connection. **This is a known security-hardening limitation**; configurable certificate validation must be addressed before a production release.
+- Home Assistant must be able to reach both configured Frigate endpoints.
+- During initial setup, enter the base URL for Frigate's internal API and the base URL for its authenticated API. The defaults preserve the verified shared-network deployment: `http://127.0.0.1:5000` and `https://127.0.0.1:8971`.
+- Camera discovery and calendar recording-date lookups use the internal API URL. The calendar endpoint is protected by Home Assistant authentication and does not require Frigate credentials.
+- Recording availability, authentication, and MP4 retrieval use the authenticated API URL. Frigate credentials are requested for each actual download and are not saved.
+- Both URLs can be changed later through the integration's **Configure** (gear) action. The integration tests both endpoints before saving connection settings.
+- Use an isolated, trusted network for HTTP connections. Do not expose Frigate's unauthenticated internal API to the internet.
+- **TLS limitation:** certificate verification for the authenticated endpoint is still disabled to preserve compatibility with the currently verified self-signed Frigate certificate. Configurable certificate verification is planned before a production release.
 
 ## Install
 
@@ -51,7 +52,7 @@ For local development:
 3. In Home Assistant, go to **Settings → Devices & services → Add integration** and add **Frigate Recording Downloader**.
 4. Open **Frigate Downloads** in the sidebar. The integration currently supports one instance and requires a Home Assistant administrator.
 
-The integration does not currently provide configuration fields for the Frigate host, port, or TLS settings; it uses the loopback endpoints described above.
+Initial setup asks for both Frigate base URLs. The defaults match the currently verified installation; enter different URLs if Frigate is reachable elsewhere. Use the integration's gear icon to update these settings later. TLS certificate verification settings are not configurable yet.
 
 ## Security and privacy
 
