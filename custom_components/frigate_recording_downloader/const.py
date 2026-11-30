@@ -35,4 +35,4 @@ def get_frigate_settings(hass) -> tuple[str, str, bool]:
 def get_sidebar_title(entry) -> str:
     """Return the configured sidebar title or its default."""
     settings = {**entry.data, **entry.options}
-    return (settings.get(CONF_SIDEBAR_TITLE) or DEFAULT_SIDEBAR_TITLE).strip()
+    return (settings.get(CONF_SIDEBAR_TITLE) or "").strip() or DEFAULT_SIDEBAR_TITLE
