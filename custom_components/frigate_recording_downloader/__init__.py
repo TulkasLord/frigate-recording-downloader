@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
 from .api import CamerasView, DownloadTicketView, RecordingDatesView, StreamDownloadView
+from .const import get_sidebar_title
 
 DOMAIN = "frigate_recording_downloader"
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -54,14 +55,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             hass,
             webcomponent_name="frigate-recording-downloader",
             frontend_url_path=PANEL_PATH,
-            sidebar_title="Frigate Downloads",
+            sidebar_title=get_sidebar_title(entry),
             sidebar_icon="mdi:archive-arrow-down-outline",
             module_url=f"{STATIC_PATH}/frigate-downloader.js",
             embed_iframe=False,
             require_admin=True,
             config={},
         )
+
+    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True
+
+
+async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Reload the panel when its configuration changes."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
