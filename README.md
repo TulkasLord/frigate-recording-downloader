@@ -1,22 +1,24 @@
 # Frigate Recording Downloader
 
 [![Latest tag](https://img.shields.io/github/v/tag/TulkasLord/frigate-recording-downloader?label=latest%20tag)](https://github.com/TulkasLord/frigate-recording-downloader/tags)
+[![HACS validation](https://img.shields.io/github/actions/workflow/status/TulkasLord/frigate-recording-downloader/hacs.yaml?label=HACS%20validation)](https://github.com/TulkasLord/frigate-recording-downloader/actions/workflows/hacs.yaml)
 [![Home Assistant validation](https://img.shields.io/github/actions/workflow/status/TulkasLord/frigate-recording-downloader/hassfest.yaml?label=Home%20Assistant%20validation)](https://github.com/TulkasLord/frigate-recording-downloader/actions/workflows/hassfest.yaml)
 [![Python sanity checks](https://img.shields.io/github/actions/workflow/status/TulkasLord/frigate-recording-downloader/python.yaml?label=Python%20checks)](https://github.com/TulkasLord/frigate-recording-downloader/actions/workflows/python.yaml)
-[![License](https://img.shields.io/github/license/TulkasLord/frigate-recording-downloader)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 A Home Assistant custom integration that adds a sidebar panel for downloading MP4 recordings directly from Frigate.
 
 ## Project status
 
-**Public development preview — not yet production-ready.**
+**Public early-development release — not yet production-ready.**
 
-The direct Frigate MP4 endpoint and Frigate login flow have been verified against Frigate 0.17.1 with a 60-second sample. Variable-duration downloads, recording-availability checks, and a recording-aware calendar are implemented. The integration has also been exercised on a Home Assistant Container installation.
+The current published stable release is available from the [latest release](https://github.com/TulkasLord/frigate-recording-downloader/releases/latest) page. The current version is in the 0.x development series: its public behavior and configuration may still change as the integration matures. A successful release and passing automated validation do not, by themselves, mean the integration is production-ready.
 
-The project is published so Home Assistant and Frigate users can inspect the code, follow development, report issues, and help test it. Broader compatibility and end-to-end testing are still needed before recommending it for production use or submitting it to the HACS default repository.
+The direct Frigate MP4 endpoint and Frigate login flow have been verified against Frigate 0.17.1 with a 60-second sample. Variable-duration downloads, recording-availability checks, and a recording-aware calendar are implemented. The integration has also been exercised on a Home Assistant Container installation. Broader compatibility and end-to-end testing are still needed before recommending it for production use.
 
-- Current development release: [v0.1.0](https://github.com/TulkasLord/frigate-recording-downloader/releases/tag/v0.1.0) (pre-release).
+- Current stable release: [latest release](https://github.com/TulkasLord/frigate-recording-downloader/releases/latest).
 - HACS default-catalog listing: not available yet.
+- HACS, Home Assistant, and Python automated validation workflows pass.
 - Contributions and bug reports are welcome; please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## Documentation
@@ -63,9 +65,9 @@ For local development or evaluation:
 1. Copy the `custom_components/frigate_recording_downloader` directory into your Home Assistant configuration's `custom_components` directory. Create `custom_components` if it does not already exist.
 2. Restart Home Assistant.
 3. In Home Assistant, go to **Settings → Devices & services → Add integration** and add **Frigate Recording Downloader**.
-4. Open **Frigate Downloads** in the sidebar. The integration currently supports one instance and requires a Home Assistant administrator.
+4. Open **Frigate Download** in the sidebar. The sidebar name can be customized in the integration's configuration options. The integration currently supports one instance and requires a Home Assistant administrator.
 
-Initial setup asks for both Frigate base URLs and whether HTTPS certificates should be verified. The default keeps compatibility with existing self-signed local Frigate setups. Use the integration's gear icon to update these settings later.
+Initial setup asks for both Frigate base URLs and whether HTTPS certificates should be verified. The default keeps compatibility with existing self-signed local Frigate setups. Use the integration's gear icon to update these settings later, including the optional sidebar name.
 
 ## Security and privacy
 
@@ -78,18 +80,17 @@ Initial setup asks for both Frigate base URLs and whether HTTPS certificates sho
 
 ## Validation roadmap
 
-The following work remains before recommending this integration for production use and HACS default-catalog inclusion:
+The following work remains before recommending this integration for production use and considering HACS default-catalog inclusion:
 
-1. Obtain a successful HACS validation run on the public repository.
-2. Continue testing on additional Home Assistant and Frigate versions and deployment/network layouts.
-3. Verify per-download authentication and short- and long-duration MP4 streaming.
-4. Verify calendar behavior: dates with recordings are enabled, dates without recordings are disabled, month navigation works, and changing cameras refreshes availability.
-5. Verify authentication dialog Cancel and X controls with an empty password and after a failed login.
-6. Verify plain-text/HTML and JSON error responses display readable messages; verify information, success, warning, and error status styles.
-7. Verify partial-availability and no-recordings messages, including dates with recordings but gaps in the requested time window.
-8. Test browser and mobile Companion app download behavior.
-9. Test both TLS modes: trusted certificates with verification enabled, and self-signed certificates with verification disabled. Confirm HTTP endpoints continue to work.
-10. Complete the security and compatibility review, then publish a stable release only when the project is ready.
+1. Continue testing on additional Home Assistant and Frigate versions and deployment/network layouts.
+2. Verify per-download authentication and short- and long-duration MP4 streaming.
+3. Verify calendar behavior: dates with recordings are enabled, dates without recordings are disabled, month navigation works, and changing cameras refreshes availability.
+4. Verify authentication dialog Cancel and X controls with an empty password and after a failed login.
+5. Verify plain-text/HTML and JSON error responses display readable messages; verify information, success, warning, and error status styles.
+6. Verify partial-availability and no-recordings messages, including dates with recordings but gaps in the requested time window.
+7. Test browser and mobile Companion app download behavior.
+8. Test both TLS modes: trusted certificates with verification enabled, and self-signed certificates with verification disabled. Confirm HTTP endpoints continue to work.
+9. Complete the security and compatibility review. The first 1.0.0 release should wait until the integration's behavior, compatibility, and documentation are mature enough for a production recommendation.
 
 ## License
 
