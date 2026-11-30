@@ -19,9 +19,11 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .const import (
     CONF_AUTH_URL,
     CONF_INTERNAL_URL,
+    CONF_SIDEBAR_TITLE,
     CONF_VERIFY_SSL,
     DEFAULT_AUTH_URL,
     DEFAULT_INTERNAL_URL,
+    DEFAULT_SIDEBAR_TITLE,
     DOMAIN,
 )
 
@@ -42,6 +44,10 @@ def _connection_schema(defaults: dict) -> vol.Schema:
                 CONF_VERIFY_SSL,
                 default=defaults.get(CONF_VERIFY_SSL, False),
             ): bool,
+            vol.Optional(
+                CONF_SIDEBAR_TITLE,
+                default=defaults.get(CONF_SIDEBAR_TITLE, ""),
+            ): str,
         }
     )
 
@@ -69,7 +75,13 @@ def _normalize_url(value: str) -> str:
 async def _validate_connection(hass, user_input: dict) -> tuple[dict, dict]:
     """Validate each URL independently and verify both Frigate endpoints."""
     errors = {}
-    normalized = {CONF_VERIFY_SSL: bool(user_input.get(CONF_VERIFY_SSL, False))}
+    normalized = {
+        CONF_VERIFY_SSL: bool(user_input.get(CONF_VERIFY_SSL, False)),
+        CONF_SIDEBAR_TITLE: (
+            str(user_input.get(CONF_SIDEBAR_TITLE, "")).strip()
+            or DEFAULT_SIDEBAR_TITLE
+        ),
+    }
     for key in (CONF_INTERNAL_URL, CONF_AUTH_URL):
         try:
             normalized[key] = _normalize_url(user_input[key])
