@@ -11,9 +11,30 @@
 
 The integration currently supports one configured instance.
 
+## Install with HACS
+
+The submission to the HACS default repository is awaiting review. Until it is accepted, install the repository as a HACS custom repository:
+
+1. Open [Add Frigate Recording Downloader to HACS](https://my.home-assistant.io/redirect/marketplace_repository/?owner=TulkasLord&repository=frigate-recording-downloader&category=integration).
+2. If the link does not open HACS, open **HACS → ⋮ → Custom repositories**.
+3. Enter `https://github.com/TulkasLord/frigate-recording-downloader` and select **Integration** as the category.
+4. Find **Frigate Recording Downloader** in HACS and install it.
+5. If HACS displays **Restart required**, restart Home Assistant before continuing.
+
+### Add the integration in Home Assistant
+
+Installing through HACS downloads the integration files; it does not create the Home Assistant configuration entry automatically. Complete these steps after installation:
+
+1. Open **Settings → Devices & services**.
+2. Select **Add integration**.
+3. Search for **Frigate Recording Downloader**.
+4. Select it and complete the configuration flow.
+
+The setup flow checks both Frigate endpoints before it saves the configuration. If validation fails, correct the URL, network, or certificate setting shown by the form and try again.
+
 ## Install manually
 
-The repository is not currently listed in the HACS default repository. For evaluation or development, install it manually:
+Use this method if you do not want to use HACS:
 
 1. Download or clone this repository.
 2. In your Home Assistant configuration directory, create `custom_components` if it does not exist.
@@ -35,11 +56,7 @@ The repository is not currently listed in the HACS default repository. For evalu
    ```
 
 5. Restart Home Assistant.
-6. Open **Settings → Devices & services**.
-7. Select **Add integration**.
-8. Search for **Frigate Recording Downloader** and complete the configuration flow.
-
-The setup flow checks both Frigate endpoints before it saves the configuration. If validation fails, correct the URL, network, or certificate setting shown by the form and try again.
+6. Follow the steps in [Add the integration in Home Assistant](#add-the-integration-in-home-assistant).
 
 ## Open the panel
 
@@ -48,6 +65,8 @@ After setup, open **Frigate Download** from the Home Assistant sidebar. The side
 The panel is registered as an administrator-only panel. A non-administrator should not expect to have access.
 
 ## Update
+
+For a HACS installation, use HACS to install the available update. Restart Home Assistant when HACS requests it.
 
 For a manual installation:
 
