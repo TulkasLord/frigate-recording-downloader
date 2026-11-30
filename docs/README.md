@@ -2,7 +2,7 @@
 
 Welcome to the **Frigate Recording Downloader** documentation.
 
-The repository contains the reviewed Markdown source. The separate [GitHub Wiki](https://github.com/TulkasLord/frigate-recording-downloader/wiki) is the detailed, browsable manual published from this source.
+The repository contains the reviewed Markdown source for the detailed [GitHub Wiki](https://github.com/TulkasLord/frigate-recording-downloader/wiki). Each page can be copied into its matching GitHub Wiki page; the Wiki is maintained separately from this repository.
 
 ## Languages
 
@@ -29,10 +29,6 @@ English is the source of truth for product behavior, configuration, security, an
 - [Translation guide](en/translation-guide.md)
 - [Contributing](../CONTRIBUTING.md)
 - [Versioning and releases](VERSIONING.md)
-
-## Publishing the GitHub Wiki
-
-The Wiki is a separate Git repository. To publish or refresh it from the reviewed Markdown source, follow the [Wiki publishing guide](WIKI_PUBLISHING.md). The publishing script creates the Wiki pages, sidebar, and footer.
 
 ## Documentation policy
 
