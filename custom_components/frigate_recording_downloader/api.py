@@ -105,19 +105,19 @@ class CamerasView(HomeAssistantView):
                 if response.status != 200:
                     return self.json(
                         {"error": f"Frigate camera discovery returned HTTP {response.status}."},
-                        status=502,
+                        status_code=502,
                     )
                 config = await response.json()
         except (ClientError, TimeoutError, ValueError):
             _LOGGER.exception("Unable to discover Frigate cameras")
             return self.json(
                 {"error": "Cannot reach Frigate's local camera API."},
-                status=502,
+                status_code=502,
             )
 
         cameras = config.get("cameras", {})
         if not isinstance(cameras, dict):
-            return self.json({"error": "Unexpected Frigate camera configuration."}, status=502)
+            return self.json({"error": "Unexpected Frigate camera configuration."}, status_code=502)
         return self.json({"cameras": sorted(c for c in cameras if CAMERA_RE.fullmatch(c))})
 
 
@@ -133,7 +133,7 @@ class RecordingDatesView(HomeAssistantView):
         camera = request.query.get("camera", "")
 
         if not CAMERA_RE.fullmatch(camera):
-            return self.json({"error": "Invalid camera name."}, status=400)
+            return self.json({"error": "Invalid camera name."}, status_code=400)
 
         internal_url, _, verify_ssl = get_frigate_settings(hass)
 
@@ -144,7 +144,7 @@ class RecordingDatesView(HomeAssistantView):
 
                 ZoneInfo(timezone_name)
             except (ValueError, ZoneInfoNotFoundError):
-                return self.json({"error": "Invalid timezone."}, status=400)
+                return self.json({"error": "Invalid timezone."}, status_code=400)
 
             session = async_get_clientsession(hass)
             camera_path = quote(camera, safe="")
@@ -163,20 +163,20 @@ class RecordingDatesView(HomeAssistantView):
                         )
                         return self.json(
                             {"error": "Frigate could not retrieve the latest recording date."},
-                            status=502,
+                            status_code=502,
                         )
                     summary = await response.json()
             except (ClientError, TimeoutError, ValueError):
                 _LOGGER.exception("Unable to retrieve latest Frigate recording date")
                 return self.json(
                     {"error": "Could not reach Frigate to retrieve the latest recording date."},
-                    status=502,
+                    status_code=502,
                 )
 
             if not isinstance(summary, list):
                 return self.json(
                     {"error": "Frigate returned an unexpected recording summary."},
-                    status=502,
+                    status_code=502,
                 )
             recorded_days = [
                 item.get("day")
@@ -191,9 +191,9 @@ class RecordingDatesView(HomeAssistantView):
             start_ts = int(request.query.get("start", ""))
             end_ts = int(request.query.get("end", ""))
         except (TypeError, ValueError):
-            return self.json({"error": "A valid calendar date range is required."}, status=400)
+            return self.json({"error": "A valid calendar date range is required."}, status_code=400)
         if start_ts < 0 or end_ts <= start_ts or end_ts - start_ts > 32 * 24 * 60 * 60:
-            return self.json({"error": "Calendar range must cover no more than 32 days."}, status=400)
+            return self.json({"error": "Calendar range must cover no more than 32 days."}, status_code=400)
 
         session = async_get_clientsession(hass)
         camera_path = quote(camera, safe="")
@@ -212,20 +212,20 @@ class RecordingDatesView(HomeAssistantView):
                     )
                     return self.json(
                         {"error": "Frigate could not retrieve recording dates."},
-                        status=502,
+                        status_code=502,
                     )
                 recordings = await response.json()
         except (ClientError, TimeoutError, ValueError):
             _LOGGER.exception("Unable to retrieve Frigate recording dates")
             return self.json(
                 {"error": "Could not reach Frigate to retrieve recording dates."},
-                status=502,
+                status_code=502,
             )
 
         if not isinstance(recordings, list):
             return self.json(
                 {"error": "Frigate returned an unexpected recordings response."},
-                status=502,
+                status_code=502,
             )
 
         intervals = []
@@ -259,9 +259,9 @@ class DownloadTicketView(HomeAssistantView):
         try:
             data = await request.json()
         except (ValueError, web.HTTPBadRequest):
-            return self.json({"error": "Invalid request body."}, status=400)
+            return self.json({"error": "Invalid request body."}, status_code=400)
         if not isinstance(data, dict):
-            return self.json({"error": "Invalid request body."}, status=400)
+            return self.json({"error": "Invalid request body."}, status_code=400)
 
         camera = data.get("camera")
         username = data.get("username")
@@ -270,14 +270,14 @@ class DownloadTicketView(HomeAssistantView):
             start_ts = int(data.get("start"))
             duration_seconds = int(data.get("duration"))
         except (TypeError, ValueError):
-            return self.json({"error": "Invalid recording start time or duration."}, status=400)
+            return self.json({"error": "Invalid recording start time or duration."}, status_code=400)
 
         if not isinstance(camera, str) or not CAMERA_RE.fullmatch(camera):
-            return self.json({"error": "Invalid camera name."}, status=400)
+            return self.json({"error": "Invalid camera name."}, status_code=400)
         if start_ts < 0 or not MIN_CLIP_SECONDS <= duration_seconds <= MAX_CLIP_SECONDS:
             return self.json(
                 {"error": "Duration must be between 1 minute and 24 hours."},
-                status=400,
+                status_code=400,
             )
 
         # Frigate cannot provide footage from the future. Reject future starts
@@ -292,7 +292,7 @@ class DownloadTicketView(HomeAssistantView):
                         "The selected start time is in the future."
                     )
                 },
-                status=404,
+                status_code=404,
             )
 
         end_ts = min(start_ts + duration_seconds, now)
@@ -302,7 +302,7 @@ class DownloadTicketView(HomeAssistantView):
             or not isinstance(password, str)
             or not password
         ):
-            return self.json({"error": "Frigate username and password are required."}, status=400)
+            return self.json({"error": "Frigate username and password are required."}, status_code=400)
 
         internal_url, auth_url, verify_ssl = get_frigate_settings(hass)
         ha_session = async_get_clientsession(hass)
@@ -313,12 +313,12 @@ class DownloadTicketView(HomeAssistantView):
                 timeout=ClientTimeout(total=15),
             ) as cfg_response:
                 if cfg_response.status != 200:
-                    return self.json({"error": "Frigate camera discovery failed."}, status=502)
+                    return self.json({"error": "Frigate camera discovery failed."}, status_code=502)
                 config = await cfg_response.json()
             if camera not in config.get("cameras", {}):
                 return self.json(
                     {"error": "Camera is not present in Frigate's current configuration."},
-                    status=400,
+                    status_code=400,
                 )
 
             # Keep Frigate authentication cookies isolated from HA's shared session.
@@ -332,13 +332,13 @@ class DownloadTicketView(HomeAssistantView):
                     if login_response.status != 200:
                         return self.json(
                             {"error": "Frigate rejected the username or password."},
-                            status=401,
+                            status_code=401,
                         )
                     cookie = login_response.cookies.get("frigate_token")
                     if cookie is None:
                         return self.json(
                             {"error": "Frigate login did not return its authentication cookie."},
-                            status=502,
+                            status_code=502,
                         )
                     frigate_cookie = f"frigate_token={cookie.value}"
 
@@ -363,7 +363,7 @@ class DownloadTicketView(HomeAssistantView):
                                     f"(HTTP {recordings_response.status})."
                                 )
                             },
-                            status=502,
+                            status_code=502,
                         )
                     recordings = await recordings_response.json()
                 available_seconds, interval_count = _available_recording_seconds(
@@ -371,12 +371,12 @@ class DownloadTicketView(HomeAssistantView):
                 )
         except ValueError as err:
             _LOGGER.warning("Invalid recordings response from Frigate: %s", err)
-            return self.json({"error": "Frigate returned invalid recording availability data."}, status=502)
+            return self.json({"error": "Frigate returned invalid recording availability data."}, status_code=502)
         except (ClientError, TimeoutError):
             _LOGGER.exception("Frigate authentication or recording availability check failed")
             return self.json(
                 {"error": "Could not authenticate with Frigate or check recording availability."},
-                status=502,
+                status_code=502,
             )
 
         if available_seconds <= 0:
@@ -387,7 +387,7 @@ class DownloadTicketView(HomeAssistantView):
                         "Check that recording was enabled and the footage is still within retention."
                     )
                 },
-                status=404,
+                status_code=404,
             )
 
         tickets = _tickets(hass)
@@ -447,7 +447,7 @@ class StreamDownloadView(HomeAssistantView):
                 ) as upstream:
                     if upstream.status != 200:
                         return web.Response(
-                            status=502,
+                            status_code=502,
                             text=f"Frigate could not provide this recording (HTTP {upstream.status}).",
                         )
                     if "video/mp4" not in upstream.headers.get("Content-Type", "").lower():
