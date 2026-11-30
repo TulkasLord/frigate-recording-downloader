@@ -42,12 +42,12 @@ See [latest releases](https://github.com/TulkasLord/frigate-recording-downloader
 
 ## Documentation
 
-The README is intentionally a short introduction. The detailed manual is maintained separately:
+The README is intentionally a short introduction. The detailed manual is maintained in two forms:
 
-- **[GitHub Wiki — complete documentation](https://github.com/TulkasLord/frigate-recording-downloader/wiki)** — detailed user and maintainer reference.
-- [Documentation source in this repository](docs/README.md) — Markdown source, versioned with the code.
+- **[GitHub Wiki](https://github.com/TulkasLord/frigate-recording-downloader/wiki)** — the detailed, browsable user and maintainer manual.
+- [Documentation source](docs/README.md) — the reviewed Markdown source, versioned with the code.
 
-The detailed documentation covers installation, configuration and networking, the user guide, troubleshooting, security and privacy, architecture, API reference, development, testing, and translations.
+The manual covers installation, configuration and networking, usage, troubleshooting, security and privacy, architecture, API reference, development, testing, and translations. See [how the Wiki is published and updated](docs/WIKI_PUBLISHING.md).
 
 ## Compatibility and security notes
 
