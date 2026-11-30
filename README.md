@@ -4,7 +4,15 @@ A Home Assistant custom integration that adds a sidebar panel for downloading MP
 
 ## Project status
 
-Early development. The direct Frigate MP4 endpoint and Frigate login flow have been verified against Frigate 0.17.1 with a 60-second sample. Variable-duration downloads, recording-availability checks, and a recording-aware calendar are implemented. The current UX and download flow still need broader end-to-end testing on the target Home Assistant instance before a HACS release.
+**Public development preview — not yet production-ready.**
+
+The direct Frigate MP4 endpoint and Frigate login flow have been verified against Frigate 0.17.1 with a 60-second sample. Variable-duration downloads, recording-availability checks, and a recording-aware calendar are implemented. The integration has also been exercised on a Home Assistant Container installation.
+
+The project is published so Home Assistant and Frigate users can inspect the code, follow development, report issues, and help test it. Broader compatibility and end-to-end testing are still needed before recommending it for production use or submitting it to the HACS default repository.
+
+- Current development release: [v0.1.0](https://github.com/TulkasLord/frigate-recording-downloader/releases/tag/v0.1.0) (pre-release).
+- HACS default-catalog listing: not available yet.
+- Contributions and bug reports are welcome; please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 
 ## Documentation
 
@@ -43,9 +51,9 @@ Early development. The direct Frigate MP4 endpoint and Frigate login flow have b
 
 ## Install
 
-This repository is under development and is not yet ready for HACS installation. Do not publish or install it as a production integration until Home Assistant validation and end-to-end download tests have passed.
+The project is not yet listed in the HACS default repository and is not recommended for production use.
 
-For local development:
+For local development or evaluation:
 
 1. Copy the `custom_components/frigate_recording_downloader` directory into your Home Assistant configuration's `custom_components` directory. Create `custom_components` if it does not already exist.
 2. Restart Home Assistant.
@@ -65,17 +73,18 @@ Initial setup asks for both Frigate base URLs and whether HTTPS certificates sho
 
 ## Validation roadmap
 
-1. Run HACS validation and Home Assistant hassfest.
-2. Install on a test Home Assistant instance.
-3. Verify camera discovery with local Frigate access.
-4. Verify per-download authentication and short- and long-duration MP4 streaming.
-5. Verify calendar behavior: dates with recordings are enabled, dates without recordings are disabled, month navigation works, and changing cameras refreshes availability.
-6. Verify authentication dialog Cancel and X controls with an empty password and after a failed login.
-7. Verify plain-text/HTML and JSON error responses display readable messages; verify information, success, warning, and error status styles.
-8. Verify partial-availability and no-recordings messages, including dates with recordings but gaps in the requested time window.
-9. Test browser and mobile Companion app download behavior.
-10. Test both TLS modes: trusted certificates with verification enabled, and self-signed certificates with verification disabled. Confirm HTTP endpoints continue to work.
-11. Complete a security review, create a tagged release, and publish the repository only after the test checklist passes.
+The following work remains before recommending this integration for production use and HACS default-catalog inclusion:
+
+1. Obtain a successful HACS validation run on the public repository.
+2. Continue testing on additional Home Assistant and Frigate versions and deployment/network layouts.
+3. Verify per-download authentication and short- and long-duration MP4 streaming.
+4. Verify calendar behavior: dates with recordings are enabled, dates without recordings are disabled, month navigation works, and changing cameras refreshes availability.
+5. Verify authentication dialog Cancel and X controls with an empty password and after a failed login.
+6. Verify plain-text/HTML and JSON error responses display readable messages; verify information, success, warning, and error status styles.
+7. Verify partial-availability and no-recordings messages, including dates with recordings but gaps in the requested time window.
+8. Test browser and mobile Companion app download behavior.
+9. Test both TLS modes: trusted certificates with verification enabled, and self-signed certificates with verification disabled. Confirm HTTP endpoints continue to work.
+10. Complete the security and compatibility review, then publish a stable release only when the project is ready.
 
 ## License
 
