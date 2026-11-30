@@ -8,6 +8,18 @@ A Home Assistant custom integration that adds a sidebar panel for downloading MP
 
 The published stable release and its release notes are available from the [GitHub releases page](https://github.com/TulkasLord/frigate-recording-downloader/releases). Public behavior and configuration may change while the integration matures.
 
+## Application overview
+
+The Home Assistant sidebar opens the Frigate Download panel. The integration's settings dialog is used to configure the Frigate API endpoints and connection options.
+
+![Frigate Download panel in the Home Assistant sidebar](https://github.com/user-attachments/assets/efa23ec7-d99d-4bb1-a06f-e5796545f769)
+
+*Frigate Download panel in the Home Assistant sidebar.*
+
+![Frigate Recording Downloader integration settings](https://github.com/user-attachments/assets/8b3a2e84-4c64-47fb-835b-554f1ec9bcd8)
+
+*Integration settings.*
+
 The direct Frigate MP4 endpoint and Frigate login flow have been verified against Frigate 0.17.1 with a 60-second sample. Variable-duration downloads, recording-availability checks, and a recording-aware calendar are implemented. The integration has also been exercised on a Home Assistant Container installation. Broader compatibility and end-to-end testing remain necessary.
 
 Passing automated checks confirms only the checks that were run. It does not establish production readiness or compatibility with every Home Assistant, Frigate, browser, or deployment configuration.
