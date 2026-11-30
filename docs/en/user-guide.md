@@ -6,6 +6,12 @@ This page explains how to select and download a Frigate recording from the Home 
 
 Select **Frigate Download** in the Home Assistant sidebar. The panel requires a Home Assistant administrator.
 
+![Frigate Download panel in the Home Assistant sidebar](https://github.com/user-attachments/assets/efa23ec7-d99d-4bb1-a06f-e5796545f769)
+
+The integration's connection options are available from its settings dialog:
+
+![Frigate Recording Downloader settings](https://github.com/user-attachments/assets/8b3a2e84-4c64-47fb-835b-554f1ec9bcd8)
+
 ## Select a camera
 
 Choose a camera from the **Camera** list. Camera names are discovered from Frigate's current configuration. If the list is empty or fails to load, see [Troubleshooting](troubleshooting.md#camera-list-is-empty-or-does-not-load).
