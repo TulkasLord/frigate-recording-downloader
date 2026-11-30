@@ -1,0 +1,72 @@
+# Installation
+
+> **Development-stage software:** Frigate Recording Downloader is in the 0.x early-development series and is not yet recommended for production use. Review the [project status](index.md#project-status) before installing it.
+
+## Requirements
+
+- Home Assistant with support for custom integrations.
+- A Frigate instance reachable from the Home Assistant backend.
+- The ability to reach both Frigate endpoints described in [Configuration](configuration.md).
+- A Home Assistant administrator account for setup and panel access.
+
+The integration currently supports one configured instance.
+
+## Install manually
+
+The repository is not currently listed in the HACS default repository. For evaluation or development, install it manually:
+
+1. Download or clone this repository.
+2. In your Home Assistant configuration directory, create `custom_components` if it does not exist.
+3. Copy the repository's `custom_components/frigate_recording_downloader` directory into your Home Assistant `custom_components` directory.
+4. Confirm the resulting path is:
+
+   ```text
+   <HA configuration>/
+   └── custom_components/
+       └── frigate_recording_downloader/
+           ├── __init__.py
+           ├── api.py
+           ├── config_flow.py
+           ├── const.py
+           ├── manifest.json
+           ├── strings.json
+           ├── translations/
+           └── frontend/
+   ```
+
+5. Restart Home Assistant.
+6. Open **Settings → Devices & services**.
+7. Select **Add integration**.
+8. Search for **Frigate Recording Downloader** and complete the configuration flow.
+
+The setup flow checks both Frigate endpoints before it saves the configuration. If validation fails, correct the URL, network, or certificate setting shown by the form and try again.
+
+## Open the panel
+
+After setup, open **Frigate Download** from the Home Assistant sidebar. The sidebar title can be customized in the integration options.
+
+The panel is registered as an administrator-only panel. A non-administrator should not expect to have access.
+
+## Update
+
+For a manual installation:
+
+1. Back up your Home Assistant configuration.
+2. Replace the installed `custom_components/frigate_recording_downloader` directory with the version from the desired project release.
+3. Restart Home Assistant.
+4. Check the integration page and Home Assistant logs for setup errors.
+
+Do not mix files from different releases. Use the same tagged release for the integration directory, and review its release notes for configuration or behavior changes.
+
+## Uninstall
+
+1. Remove the integration from **Settings → Devices & services**.
+2. Stop Home Assistant before removing files.
+3. Delete `custom_components/frigate_recording_downloader` from the Home Assistant configuration directory.
+4. Start Home Assistant again.
+
+Removing the integration does not delete Frigate recordings. Recordings remain managed by Frigate and its retention settings.
+
+## Installation support
+
+If setup fails, collect the Home Assistant log entry and the exact error shown by the config flow. Redact private IP addresses, hostnames, usernames, tokens, passwords, and other sensitive information before posting. See [Troubleshooting](troubleshooting.md) and [Security and privacy](security.md).
