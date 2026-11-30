@@ -23,8 +23,23 @@ The direct Frigate MP4 endpoint and Frigate login flow have been verified agains
 
 ## Documentation
 
-- [Versioning guide](docs/VERSIONING.md) — learn how release numbers, development builds, beta versions, and stable releases are identified.
-- [Contributing guide](CONTRIBUTING.md) — learn how to fork the repository, run checks, and submit a pull request.
+The project maintains a [multi-page documentation wiki](docs/README.md) in the repository. English is the authoritative source; the structure is ready for reviewed translations.
+
+**For users**
+- [Installation](docs/en/installation.md)
+- [Configuration and networking](docs/en/configuration.md)
+- [User guide](docs/en/user-guide.md)
+- [Troubleshooting](docs/en/troubleshooting.md)
+- [Security and privacy](docs/en/security.md)
+
+**For developers and maintainers**
+- [Architecture](docs/en/architecture.md)
+- [Backend API reference](docs/en/api-reference.md)
+- [Development guide](docs/en/development.md)
+- [Testing and validation](docs/en/testing.md)
+- [Translation guide](docs/en/translation-guide.md)
+- [Versioning guide](docs/VERSIONING.md)
+- [Contributing guide](CONTRIBUTING.md)
 
 ## Features
 
