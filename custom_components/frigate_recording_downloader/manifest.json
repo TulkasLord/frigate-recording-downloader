@@ -1,7 +1,7 @@
 {
   "domain": "frigate_recording_downloader",
   "name": "Frigate Recording Downloader",
-  "codeowners": [],
+  "codeowners": ["@TulkasLord"],
   "config_flow": true,
   "dependencies": [
     "frontend",
