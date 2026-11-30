@@ -7,7 +7,11 @@
         "data": {
           "internal_url": "Internal API URL (camera discovery and calendar)",
           "auth_url": "Authenticated API URL (login and MP4 downloads)",
-          "verify_ssl": "Verify HTTPS certificates"
+          "verify_ssl": "Verify HTTPS certificates",
+          "sidebar_title": "Sidebar name"
+        },
+        "data_description": {
+          "sidebar_title": "Leave this blank to use the default name: Frigate Download."
         }
       }
     },
@@ -30,7 +34,11 @@
         "data": {
           "internal_url": "Internal API URL (camera discovery and calendar)",
           "auth_url": "Authenticated API URL (login and MP4 downloads)",
-          "verify_ssl": "Verify HTTPS certificates"
+          "verify_ssl": "Verify HTTPS certificates",
+          "sidebar_title": "Sidebar name"
+        },
+        "data_description": {
+          "sidebar_title": "Leave this blank to use the default name: Frigate Download."
         }
       }
     },
