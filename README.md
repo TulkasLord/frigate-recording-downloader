@@ -1,5 +1,10 @@
 # Frigate Recording Downloader
 
+[![Latest tag](https://img.shields.io/github/v/tag/TulkasLord/frigate-recording-downloader?label=latest%20tag)](https://github.com/TulkasLord/frigate-recording-downloader/tags)
+[![Home Assistant validation](https://img.shields.io/github/actions/workflow/status/TulkasLord/frigate-recording-downloader/hassfest.yaml?label=Home%20Assistant%20validation)](https://github.com/TulkasLord/frigate-recording-downloader/actions/workflows/hassfest.yaml)
+[![Python sanity checks](https://img.shields.io/github/actions/workflow/status/TulkasLord/frigate-recording-downloader/python.yaml?label=Python%20checks)](https://github.com/TulkasLord/frigate-recording-downloader/actions/workflows/python.yaml)
+[![License](https://img.shields.io/github/license/TulkasLord/frigate-recording-downloader)](LICENSE)
+
 A Home Assistant custom integration that adds a sidebar panel for downloading MP4 recordings directly from Frigate.
 
 ## Project status
