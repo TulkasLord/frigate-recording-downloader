@@ -6,10 +6,12 @@ DOMAIN = "frigate_recording_downloader"
 CONF_INTERNAL_URL = "internal_url"
 CONF_AUTH_URL = "auth_url"
 CONF_VERIFY_SSL = "verify_ssl"
+CONF_SIDEBAR_TITLE = "sidebar_title"
 
 # Preserve the currently documented deployment as the first-run defaults.
 DEFAULT_INTERNAL_URL = "http://127.0.0.1:5000"
 DEFAULT_AUTH_URL = "https://127.0.0.1:8971"
+DEFAULT_SIDEBAR_TITLE = "Frigate Download"
 
 
 def get_frigate_settings(hass) -> tuple[str, str, bool]:
@@ -28,3 +30,9 @@ def get_frigate_settings(hass) -> tuple[str, str, bool]:
         settings.get(CONF_AUTH_URL, DEFAULT_AUTH_URL).rstrip("/"),
         settings.get(CONF_VERIFY_SSL, False),
     )
+
+
+def get_sidebar_title(entry) -> str:
+    """Return the configured sidebar title or its default."""
+    settings = {**entry.data, **entry.options}
+    return (settings.get(CONF_SIDEBAR_TITLE) or DEFAULT_SIDEBAR_TITLE).strip()
