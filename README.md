@@ -28,13 +28,26 @@ A Home Assistant custom integration that adds a sidebar panel for browsing and d
 
 **Project status: early development (0.x). Not yet recommended for production use.**
 
-The integration is not currently listed in the HACS default repository. For evaluation or local installation:
+### Install with HACS
 
-1. Copy `custom_components/frigate_recording_downloader` into your Home Assistant configuration's `custom_components` directory.
-2. Restart Home Assistant.
-3. Open **Settings → Devices & services → Add integration**.
-4. Search for **Frigate Recording Downloader** and complete setup.
-5. Open **Frigate Download** from the Home Assistant sidebar.
+The submission to the HACS default repository is still awaiting review. Until it is accepted, add the repository to HACS as a custom repository:
+
+[Add Frigate Recording Downloader to HACS](https://my.home-assistant.io/redirect/marketplace_repository/?owner=TulkasLord&repository=frigate-recording-downloader&category=integration)
+
+If the link does not open HACS, add `https://github.com/TulkasLord/frigate-recording-downloader` through **HACS → ⋮ → Custom repositories**, and select **Integration** as the category.
+
+After HACS downloads the integration:
+
+1. If HACS displays **Restart required**, restart Home Assistant.
+2. Open **Settings → Devices & services → Add integration**.
+3. Search for **Frigate Recording Downloader** and complete setup.
+4. Open **Frigate Download** from the Home Assistant sidebar.
+
+**Important:** Installing through HACS downloads the integration files. You must also add the integration in Home Assistant to create its configuration entry and register the sidebar panel.
+
+### Install manually
+
+For manual installation, copy `custom_components/frigate_recording_downloader` into your Home Assistant configuration's `custom_components` directory, restart Home Assistant, then follow steps 2–4 above.
 
 Home Assistant must be able to reach both configured Frigate API endpoints. Initial setup asks for the internal API URL, authenticated API URL, and HTTPS certificate-verification preference. A Home Assistant administrator is required.
 
