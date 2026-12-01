@@ -72,7 +72,7 @@ See [Installation](installation.md) and [Configuration and networking](configura
 
 - Only one integration instance is supported.
 - The panel requires a Home Assistant administrator.
-- The HACS default-repository submission is awaiting review. Until it is accepted, install through the HACS custom-repository instructions in [Installation](installation.md).
+- The integration is listed in the official HACS default catalog. On Home Assistant 2026.11 and newer, find it in Marketplace; on earlier supported versions, find it in HACS.
 - Compatibility outside the environments explicitly tested by maintainers should be treated as unverified.
 
 For current work and known gaps, see the repository's [issues](https://github.com/TulkasLord/frigate-recording-downloader/issues) and [release notes](https://github.com/TulkasLord/frigate-recording-downloader/releases).
