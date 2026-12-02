@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="Browse Frigate recordings by camera and date, choose a time range, and download available footage as MP4 from Home Assistant.">
+  <title>Frigate Recording Downloader</title>
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="Frigate Recording Downloader home">
+      <span class="brand-mark" aria-hidden="true"><span></span></span>
+      <span>Frigate <strong>Recording Downloader</strong></span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a class="active" href="#top">Home</a>
+      <a href="docs/en/index.md">Documentation</a>
+      <a href="#installation">Installation</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/TulkasLord/frigate-recording-downloader">GitHub</a>
+    </nav>
+    <a class="ha-link" href="https://www.home-assistant.io/">Home Assistant <span aria-hidden="true">↗</span></a>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">A Home Assistant custom integration</p>
+        <h1>Find the footage.<br><span>Download the recording.</span></h1>
+        <p class="hero-lede">Browse your Frigate recordings by camera and date, choose the time range you need, and download available footage as an MP4.</p>
+        <div class="hero-actions">
+          <a class="button primary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=TulkasLord&amp;repository=frigate-recording-downloader&amp;category=integration">Add to HACS <span aria-hidden="true">↗</span></a>
+          <a class="button secondary" href="docs/en/index.md">Read the documentation</a>
+        </div>
+        <p class="status-note"><span class="status-dot"></span> Early development · 0.x · Review compatibility notes before installing</p>
+      </div>
+      <div class="hero-visual">
+        <div class="visual-label"><span class="mini-mark">FRD</span> Frigate Download panel</div>
+        <img src="https://github.com/user-attachments/assets/efa23ec7-d99d-4bb1-a06f-e5796545f769" alt="Actual Frigate Download panel in Home Assistant, showing the recording browser">
+        <p class="image-caption">The actual integration panel in Home Assistant</p>
+      </div>
+    </section>
+
+    <section class="section features" id="features">
+      <div class="section-heading">
+        <p class="eyebrow">The workflow</p>
+        <h2>Get to the recording you need</h2>
+        <p>No live camera view—this integration is focused on finding and downloading recorded footage.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <span class="feature-icon calendar" aria-hidden="true">▦</span>
+          <h3>Recording-aware calendar</h3>
+          <p>See which dates have recordings for the selected Frigate camera. Jump to today or the latest date with footage.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-icon camera" aria-hidden="true">◎</span>
+          <h3>Choose a camera</h3>
+          <p>Browse the cameras discovered from your Frigate instance and work with one camera at a time.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-icon clock" aria-hidden="true">◷</span>
+          <h3>Set the time range</h3>
+          <p>Choose a start date, start time, and preset or custom recording duration.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-icon download" aria-hidden="true">↓</span>
+          <h3>Download MP4</h3>
+          <p>Check availability first, then download available footage while preserving the source recording's speed and audio.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section product-detail">
+      <div class="detail-copy">
+        <p class="eyebrow">Inside Home Assistant</p>
+        <h2>One focused panel.<br>Clear connection settings.</h2>
+        <p>The integration adds the Frigate Download panel to the Home Assistant sidebar. Its setup flow configures the Frigate endpoints and connection options.</p>
+        <ul class="check-list">
+          <li>Frigate camera discovery</li>
+          <li>Recording availability checks</li>
+          <li>MP4 downloads streamed through Home Assistant</li>
+          <li>Credentials are requested for each download, not stored by the integration</li>
+        </ul>
+        <a class="text-link" href="docs/en/configuration.md">Configuration and networking <span aria-hidden="true">→</span></a>
+      </div>
+      <figure class="settings-shot">
+        <img src="https://github.com/user-attachments/assets/8b3a2e84-4c64-47fb-835b-554f1ec9bcd8" alt="Actual Frigate Recording Downloader integration settings dialog in Home Assistant">
+        <figcaption>Actual integration settings</figcaption>
+      </figure>
+    </section>
+
+    <section class="section install-section" id="installation">
+      <div class="section-heading">
+        <p class="eyebrow">Getting started</p>
+        <h2>Install it—and then add the integration</h2>
+        <p>These are two separate steps in Home Assistant. Installing the files through HACS does not automatically finish setup.</p>
+      </div>
+      <div class="steps">
+        <article class="step">
+          <span class="step-number">01</span>
+          <div><h3>Install through HACS</h3><p>Add this repository as a custom repository in HACS (category: Integration), then install Frigate Recording Downloader. Restart Home Assistant if requested.</p></div>
+        </article>
+        <article class="step">
+          <span class="step-number">02</span>
+          <div><h3>Add the integration</h3><p>Go to <strong>Settings → Devices &amp; services → Add integration</strong>, search for Frigate Recording Downloader, and complete the setup flow.</p></div>
+        </article>
+        <article class="step">
+          <span class="step-number">03</span>
+          <div><h3>Open Frigate Download</h3><p>After setup, open <strong>Frigate Download</strong> from the Home Assistant sidebar. The panel requires a Home Assistant administrator.</p></div>
+        </article>
+      </div>
+      <a class="button primary" href="docs/en/installation.md">Full installation guide <span aria-hidden="true">→</span></a>
+    </section>
+
+    <section class="section trust-row" id="faq">
+      <div class="trust-card">
+        <span class="trust-symbol" aria-hidden="true">⌁</span>
+        <div><h3>Your Frigate credentials stay out of the browser</h3><p>Credentials are requested for each download and are not saved by this integration. Downloads are streamed through the Home Assistant backend.</p></div>
+      </div>
+      <div class="trust-copy">
+        <p class="eyebrow">Know before you install</p>
+        <h2>Early development software</h2>
+        <p>This project is in the 0.x development series and is not yet recommended for production use. Compatibility beyond the environments explicitly tested by the maintainers remains unverified.</p>
+        <a class="text-link" href="docs/en/index.md#project-status">Read project status and limitations <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"><span></span></span><span>Frigate <strong>Recording Downloader</strong></span></a>
+    <div class="footer-links">
+      <a href="docs/en/index.md">Documentation</a>
+      <a href="docs/en/installation.md">Installation</a>
+      <a href="https://github.com/TulkasLord/frigate-recording-downloader/issues">Issues</a>
+      <a href="https://github.com/TulkasLord/frigate-recording-downloader">GitHub</a>
+    </div>
+    <p>Built for Home Assistant · Open source under the MIT License</p>
+  </footer>
+</body>
+</html>
