@@ -7,7 +7,6 @@ on:
       - "index.html"
       - "assets/**"
       - ".github/workflows/pages.yml"
-      - "docs/**"
   workflow_dispatch:
 
 permissions:
