@@ -28,26 +28,28 @@ A Home Assistant custom integration that adds a sidebar panel for browsing and d
 
 **Project status: early development (0.x). Not yet recommended for production use.**
 
-### Install with HACS
+### Install from the Home Assistant Marketplace / HACS
 
-The submission to the HACS default repository is still awaiting review. Until it is accepted, add the repository to HACS as a custom repository:
+1. Open **Marketplace** (Home Assistant 2026.11 and newer) or **HACS** on earlier supported versions.
+2. Open the **Integrations** category and search for **Frigate Recording Downloader**.
+3. Open the integration and select **Download** / **Install**.
+4. If Home Assistant requests a restart, restart Home Assistant before continuing.
 
-[Add Frigate Recording Downloader to HACS](https://my.home-assistant.io/redirect/marketplace_repository/?owner=TulkasLord&repository=frigate-recording-downloader&category=integration)
+### Add the integration in Home Assistant
 
-If the link does not open HACS, add `https://github.com/TulkasLord/frigate-recording-downloader` through **HACS → ⋮ → Custom repositories**, and select **Integration** as the category.
+Installing the package does not automatically create its Home Assistant configuration entry. After installation and any required restart:
 
-After HACS downloads the integration:
+1. Open **Settings → Devices & services**.
+2. Select **Add integration**.
+3. Search for **Frigate Recording Downloader**.
+4. Select it and complete the configuration flow.
+5. Open **Frigate Download** from the Home Assistant sidebar.
 
-1. If HACS displays **Restart required**, restart Home Assistant.
-2. Open **Settings → Devices & services → Add integration**.
-3. Search for **Frigate Recording Downloader** and complete setup.
-4. Open **Frigate Download** from the Home Assistant sidebar.
-
-**Important:** Installing through HACS downloads the integration files. You must also add the integration in Home Assistant to create its configuration entry and register the sidebar panel.
+**Important:** Installation and setup are two separate steps. The Marketplace/HACS step downloads the integration files; adding the integration creates its configuration entry and registers the sidebar panel.
 
 ### Install manually
 
-For manual installation, copy `custom_components/frigate_recording_downloader` into your Home Assistant configuration's `custom_components` directory, restart Home Assistant, then follow steps 2–4 above.
+For manual installation, copy `custom_components/frigate_recording_downloader` into your Home Assistant configuration's `custom_components` directory, restart Home Assistant, then follow the steps under **Add the integration in Home Assistant** above.
 
 Home Assistant must be able to reach both configured Frigate API endpoints. Initial setup asks for the internal API URL, authenticated API URL, and HTTPS certificate-verification preference. A Home Assistant administrator is required.
 
