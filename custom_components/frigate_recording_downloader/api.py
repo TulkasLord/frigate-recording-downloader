@@ -12,6 +12,7 @@ from urllib.parse import quote
 from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util import dt as dt_util
 
 from .const import get_frigate_settings
 
@@ -139,11 +140,7 @@ class RecordingDatesView(HomeAssistantView):
 
         if request.query.get("latest") == "1":
             timezone_name = request.query.get("timezone", "UTC")
-            try:
-                from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-
-                ZoneInfo(timezone_name)
-            except (ValueError, ZoneInfoNotFoundError):
+            if await dt_util.async_get_time_zone(timezone_name) is None:
                 return self.json({"error": "Invalid timezone."}, status_code=400)
 
             session = async_get_clientsession(hass)
