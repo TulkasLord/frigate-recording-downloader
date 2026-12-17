@@ -6,7 +6,7 @@ import math
 import re
 import time
 from datetime import datetime, timedelta
-from urllib.parse import quote, urlencode
+from urllib.parse import quote
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, web
 from homeassistant.components.http import HomeAssistantView
@@ -382,17 +382,9 @@ class DownloadTicketView(HomeAssistantView):
                 status_code=404,
             )
 
-        download_query = urlencode(
-            {
-                "camera": camera,
-                "start": start_ts,
-                "end": end_ts,
-                "cookie": frigate_cookie,
-            }
-        )
         download_path = async_sign_path(
             hass,
-            f"/api/frigate_recording_downloader/download?{download_query}",
+            "/api/frigate_recording_downloader/download",
             timedelta(seconds=DOWNLOAD_URL_TTL_SECONDS),
         )
         return self.json(
@@ -414,55 +406,65 @@ class StreamDownloadView(HomeAssistantView):
     requires_auth = True
     cors_allowed = False
 
-    async def get(self, request):
+    async def post(self, request):
         hass = request.app["hass"]
         if not request["hass_user"].is_admin:
             return self.json({"error": "Administrator access required."}, status_code=403)
 
-        camera_name = request.query.get("camera", "")
-        cookie = request.query.get("cookie", "")
         try:
-            start_ts = int(request.query.get("start", ""))
-            end_ts = int(request.query.get("end", ""))
-        except (TypeError, ValueError):
-            return web.Response(status=400, text="Invalid download URL.")
+            data = await request.post()
+            camera_name = data.get("camera", "")
+            username = data.get("username", "")
+            password = data.get("password", "")
+            start_ts = int(data.get("start", ""))
+            end_ts = int(data.get("end", ""))
+        except (TypeError, ValueError, web.HTTPBadRequest):
+            return web.Response(status=400, text="Invalid download request.")
 
         if (
             not CAMERA_RE.fullmatch(camera_name)
-            or not cookie.startswith("frigate_token=")
+            or not username
+            or not password
             or start_ts < 0
             or end_ts <= start_ts
             or end_ts - start_ts > MAX_CLIP_SECONDS
         ):
-            return web.Response(status=400, text="Invalid download URL.")
+            return web.Response(status=400, text="Invalid download request.")
 
         _, auth_url, verify_ssl = get_frigate_settings(hass)
-        item = {
-            "camera": camera_name,
-            "start": start_ts,
-            "end": end_ts,
-            "cookie": cookie,
-        }
-        camera = quote(item["camera"], safe="")
+        camera = quote(camera_name, safe="")
         clip_url = (
-            f"{auth_url}/api/{camera}/start/{item['start']}/end/{item['end']}/clip.mp4"
+            f"{auth_url}/api/{camera}/start/{start_ts}/end/{end_ts}/clip.mp4"
         )
         filename = (
-            f"{item['camera']}_{datetime.fromtimestamp(item['start']).strftime('%Y%m%d_%H%M')}.mp4"
+            f"{camera_name}_{datetime.fromtimestamp(start_ts).strftime('%Y%m%d_%H%M')}.mp4"
         )
 
         response_prepared = False
         try:
             async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
+                async with frigate_session.post(
+                    f"{auth_url}/api/login",
+                    json={"user": username, "password": password},
+                    ssl=verify_ssl,
+                    timeout=ClientTimeout(total=20),
+                ) as login_response:
+                    if login_response.status != 200:
+                        return web.Response(status=401, text="Frigate rejected the username or password.")
+                    cookie = login_response.cookies.get("frigate_token")
+                    if cookie is None:
+                        return web.Response(status=502, text="Frigate login did not return its authentication cookie.")
+                    frigate_cookie = f"frigate_token={cookie.value}"
+
                 async with frigate_session.get(
                     clip_url,
-                    headers={"Cookie": item["cookie"]},
+                    headers={"Cookie": frigate_cookie},
                     ssl=verify_ssl,
                     timeout=ClientTimeout(total=None, sock_connect=30),
                 ) as upstream:
                     if upstream.status != 200:
                         return web.Response(
-                            status_code=502,
+                            status=502,
                             text=f"Frigate could not provide this recording (HTTP {upstream.status}).",
                         )
                     if "video/mp4" not in upstream.headers.get("Content-Type", "").lower():
@@ -486,11 +488,11 @@ class StreamDownloadView(HomeAssistantView):
                             await response.write(chunk)
                         await response.write_eof()
                     except (ClientError, ConnectionError, OSError):
-                        _LOGGER.exception("MP4 stream interrupted for camera %s", item["camera"])
+                        _LOGGER.exception("MP4 stream interrupted for camera %s", camera_name)
                         raise
                     return response
         except (ClientError, TimeoutError, ConnectionError, OSError):
-            _LOGGER.exception("Frigate MP4 request failed for camera %s", item["camera"])
+            _LOGGER.exception("Frigate MP4 request failed for camera %s", camera_name)
             if response_prepared:
                 raise
             return web.Response(status=502, text="Unable to complete the Frigate recording download.")
