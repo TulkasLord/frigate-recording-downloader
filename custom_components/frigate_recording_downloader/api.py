@@ -6,11 +6,12 @@ import math
 import re
 import secrets
 import time
-from datetime import datetime
-from urllib.parse import quote
+from datetime import datetime, timedelta
+from urllib.parse import quote, urlencode
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, DummyCookieJar, web
 from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http.auth import async_sign_path
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
@@ -18,21 +19,10 @@ from .const import get_frigate_settings
 
 _LOGGER = logging.getLogger(__name__)
 
-TICKET_TTL_SECONDS = 300
+DOWNLOAD_URL_TTL_SECONDS = 300
 MIN_CLIP_SECONDS = 60
 MAX_CLIP_SECONDS = 24 * 60 * 60
 CAMERA_RE = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
-
-
-def _tickets(hass):
-    return hass.data["frigate_recording_downloader"]["tickets"]
-
-
-def _prune_tickets(tickets):
-    now = time.monotonic()
-    for key, value in list(tickets.items()):
-        if value["expires"] <= now:
-            tickets.pop(key, None)
 
 
 def _available_recording_seconds(recordings, start_ts, end_ts):
@@ -95,6 +85,8 @@ class CamerasView(HomeAssistantView):
 
     async def get(self, request):
         hass = request.app["hass"]
+        if not request["hass_user"].is_admin:
+            return self.json({"error": "Administrator access required."}, status_code=403)
         internal_url, _, verify_ssl = get_frigate_settings(hass)
         session = async_get_clientsession(hass)
         try:
@@ -131,6 +123,8 @@ class RecordingDatesView(HomeAssistantView):
 
     async def get(self, request):
         hass = request.app["hass"]
+        if not request["hass_user"].is_admin:
+            return self.json({"error": "Administrator access required."}, status_code=403)
         camera = request.query.get("camera", "")
 
         if not CAMERA_RE.fullmatch(camera):
@@ -245,7 +239,7 @@ class RecordingDatesView(HomeAssistantView):
 
 
 class DownloadTicketView(HomeAssistantView):
-    """Authenticate, verify recording availability, and mint a one-use ticket."""
+    """Authenticate, verify recording availability, and mint a signed download URL."""
 
     url = "/api/frigate_recording_downloader/ticket"
     name = "api:frigate_recording_downloader:ticket"
@@ -253,6 +247,8 @@ class DownloadTicketView(HomeAssistantView):
 
     async def post(self, request):
         hass = request.app["hass"]
+        if not request["hass_user"].is_admin:
+            return self.json({"error": "Administrator access required."}, status_code=403)
         try:
             data = await request.json()
         except (ValueError, web.HTTPBadRequest):
@@ -387,20 +383,23 @@ class DownloadTicketView(HomeAssistantView):
                 status_code=404,
             )
 
-        tickets = _tickets(hass)
-        _prune_tickets(tickets)
-        ticket = secrets.token_urlsafe(32)
-        tickets[ticket] = {
-            "camera": camera,
-            "start": start_ts,
-            "end": end_ts,
-            "cookie": frigate_cookie,
-            "expires": time.monotonic() + TICKET_TTL_SECONDS,
-        }
+        download_query = urlencode(
+            {
+                "camera": camera,
+                "start": start_ts,
+                "end": end_ts,
+                "cookie": frigate_cookie,
+            }
+        )
+        download_path = await async_sign_path(
+            hass,
+            f"/api/frigate_recording_downloader/download?{download_query}",
+            timedelta(seconds=DOWNLOAD_URL_TTL_SECONDS),
+        )
         return self.json(
             {
-                "download_path": f"/api/frigate_recording_downloader/download/{ticket}",
-                "expires_in": TICKET_TTL_SECONDS,
+                "download_path": download_path,
+                "expires_in": DOWNLOAD_URL_TTL_SECONDS,
                 "requested_seconds": duration_seconds,
                 "available_seconds": available_seconds,
                 "recording_intervals": interval_count,
@@ -409,22 +408,42 @@ class DownloadTicketView(HomeAssistantView):
 
 
 class StreamDownloadView(HomeAssistantView):
-    """Stream a ticketed MP4 response directly to the browser."""
+    """Stream an authenticated, signed MP4 download directly to the browser."""
 
-    url = "/api/frigate_recording_downloader/download/{ticket}"
+    url = "/api/frigate_recording_downloader/download"
     name = "api:frigate_recording_downloader:download"
-    requires_auth = False  # The high-entropy, expiring, one-use ticket is the capability.
+    requires_auth = True
     cors_allowed = False
 
-    async def get(self, request, ticket):
+    async def get(self, request):
         hass = request.app["hass"]
-        _, auth_url, verify_ssl = get_frigate_settings(hass)
-        tickets = _tickets(hass)
-        _prune_tickets(tickets)
-        item = tickets.pop(ticket, None)  # Consume before making the upstream request.
-        if item is None:
-            return web.Response(status=404, text="Download ticket is invalid, expired, or already used.")
+        if not request["hass_user"].is_admin:
+            return self.json({"error": "Administrator access required."}, status_code=403)
 
+        camera_name = request.query.get("camera", "")
+        cookie = request.query.get("cookie", "")
+        try:
+            start_ts = int(request.query.get("start", ""))
+            end_ts = int(request.query.get("end", ""))
+        except (TypeError, ValueError):
+            return web.Response(status=400, text="Invalid download URL.")
+
+        if (
+            not CAMERA_RE.fullmatch(camera_name)
+            or not cookie.startswith("frigate_token=")
+            or start_ts < 0
+            or end_ts <= start_ts
+            or end_ts - start_ts > MAX_CLIP_SECONDS
+        ):
+            return web.Response(status=400, text="Invalid download URL.")
+
+        _, auth_url, verify_ssl = get_frigate_settings(hass)
+        item = {
+            "camera": camera_name,
+            "start": start_ts,
+            "end": end_ts,
+            "cookie": cookie,
+        }
         camera = quote(item["camera"], safe="")
         clip_url = (
             f"{auth_url}/api/{camera}/start/{item['start']}/end/{item['end']}/clip.mp4"
