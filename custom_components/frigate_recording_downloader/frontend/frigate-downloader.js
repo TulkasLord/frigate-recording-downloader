@@ -538,8 +538,6 @@ class FrigateRecordingDownloader extends HTMLElement {
         this._setStatus("All requested recording time is available. Starting MP4 download…", "success");
       }
 
-      // The ticket is random, short-lived, and single-use. Native navigation streams
-      // the response to the browser without buffering the entire video in JavaScript.
       // Submit credentials in the POST body, never in the signed URL.
       // Native form submission streams the MP4 without buffering it in JavaScript.
       const form = document.createElement("form");
