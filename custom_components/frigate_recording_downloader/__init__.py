@@ -28,7 +28,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Register backend endpoints and the sidebar panel."""
     if DOMAIN not in hass.data:
         hass.data[DOMAIN] = {
-            "tickets": {},
             "static_registered": False,
         }
         hass.http.register_view(CamerasView())
