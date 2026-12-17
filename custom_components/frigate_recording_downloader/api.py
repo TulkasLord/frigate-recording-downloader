@@ -1,10 +1,9 @@
-"""Authenticated Frigate proxy with short-lived one-use download tickets."""
+"""Authenticated Frigate proxy with short-lived signed download URLs."""
 from __future__ import annotations
 
 import logging
 import math
 import re
-import secrets
 import time
 from datetime import datetime, timedelta
 from urllib.parse import quote, urlencode
@@ -391,7 +390,7 @@ class DownloadTicketView(HomeAssistantView):
                 "cookie": frigate_cookie,
             }
         )
-        download_path = await async_sign_path(
+        download_path = async_sign_path(
             hass,
             f"/api/frigate_recording_downloader/download?{download_query}",
             timedelta(seconds=DOWNLOAD_URL_TTL_SECONDS),
