@@ -11,19 +11,19 @@
 
 The integration currently supports one configured instance.
 
-## Install with HACS
+## Install from the Home Assistant Marketplace / HACS
 
-The submission to the HACS default repository is awaiting review. Until it is accepted, install the repository as a HACS custom repository:
+The integration is available in the official HACS default catalog.
 
-1. Open [Add Frigate Recording Downloader to HACS](https://my.home-assistant.io/redirect/marketplace_repository/?owner=TulkasLord&repository=frigate-recording-downloader&category=integration).
-2. If the link does not open HACS, open **HACS → ⋮ → Custom repositories**.
-3. Enter `https://github.com/TulkasLord/frigate-recording-downloader` and select **Integration** as the category.
-4. Find **Frigate Recording Downloader** in HACS and install it.
-5. If HACS displays **Restart required**, restart Home Assistant before continuing.
+1. Open **Marketplace** (Home Assistant 2026.11 and newer) or **HACS** on earlier supported versions.
+2. Open the **Integrations** category.
+3. Search for **Frigate Recording Downloader** and open its listing.
+4. Select **Download** / **Install**.
+5. If Home Assistant requests a restart, restart Home Assistant before continuing.
 
 ### Add the integration in Home Assistant
 
-Installing through HACS downloads the integration files; it does not create the Home Assistant configuration entry automatically. Complete these steps after installation:
+Installing the package downloads the integration files; it does not create the Home Assistant configuration entry automatically. Complete these steps after installation and any required restart:
 
 1. Open **Settings → Devices & services**.
 2. Select **Add integration**.
@@ -34,7 +34,7 @@ The setup flow checks both Frigate endpoints before it saves the configuration. 
 
 ## Install manually
 
-Use this method if you do not want to use HACS:
+Use this method if you do not want to use Marketplace / HACS:
 
 1. Download or clone this repository.
 2. In your Home Assistant configuration directory, create `custom_components` if it does not exist.
@@ -66,7 +66,7 @@ The panel is registered as an administrator-only panel. A non-administrator shou
 
 ## Update
 
-For a HACS installation, use HACS to install the available update. Restart Home Assistant when HACS requests it.
+For a Marketplace / HACS installation, install the available update from Marketplace / HACS. Restart Home Assistant when requested.
 
 For a manual installation:
 
