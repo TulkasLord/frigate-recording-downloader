@@ -21,6 +21,7 @@ _LOGGER = logging.getLogger(__name__)
 DOWNLOAD_URL_TTL_SECONDS = 300
 DOWNLOAD_COOKIE_NAME = "frigate_recording_downloader_auth"
 DOWNLOAD_COOKIE_PATH = "/api/frigate_recording_downloader/download"
+DOWNLOAD_CHUNK_SIZE = 64 * 1024
 MIN_CLIP_SECONDS = 60
 MAX_CLIP_SECONDS = 24 * 60 * 60
 CAMERA_RE = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
@@ -316,7 +317,9 @@ class DownloadTicketView(HomeAssistantView):
                 )
 
             # Keep Frigate authentication cookies isolated from HA's shared session.
-            async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
+            async with ClientSession(
+                cookie_jar=DummyCookieJar(), auto_decompress=False
+            ) as frigate_session:
                 async with frigate_session.post(
                     f"{auth_url}/api/login",
                     json={"user": username, "password": password},
@@ -505,6 +508,7 @@ class StreamDownloadView(HomeAssistantView):
                     headers={
                         "remote-user": remote_user,
                         "remote-role": remote_role,
+                        "Accept-Encoding": "identity",
                     },
                     ssl=False,
                     timeout=ClientTimeout(total=None, sock_connect=30),
@@ -541,15 +545,22 @@ class StreamDownloadView(HomeAssistantView):
                     await response.prepare(request)
                     response_prepared = True
                     try:
-                        async for chunk in upstream.content.iter_chunked(1024 * 1024):
+                        async for chunk in upstream.content.iter_chunked(
+                            DOWNLOAD_CHUNK_SIZE
+                        ):
                             await response.write(chunk)
-                        await response.write_eof()
-                    except (ClientError, ConnectionError, OSError):
+                    except (ClientError, TimeoutError, ConnectionError, OSError):
                         _LOGGER.exception(
                             "MP4 stream interrupted for camera %s", camera_name
                         )
-                        raise
-                    return response
+                        # Abort the response so the browser sees a truncated file,
+                        # rather than a seemingly successful incomplete download.
+                        if request.transport is not None:
+                            request.transport.close()
+                        return response
+
+                await response.write_eof()
+                return response
         except (ClientError, TimeoutError, ConnectionError, OSError):
             _LOGGER.exception("Frigate MP4 request failed for camera %s", camera_name)
             if response_prepared:
