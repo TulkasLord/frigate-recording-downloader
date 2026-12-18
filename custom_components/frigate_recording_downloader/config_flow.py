@@ -35,16 +35,16 @@ def _connection_schema(defaults: dict) -> vol.Schema:
             vol.Required(
                 CONF_INTERNAL_URL,
                 default=defaults.get(CONF_INTERNAL_URL, DEFAULT_INTERNAL_URL),
-            ): str,
-            vol.Required(
+        ): str,
+        vol.Required(
                 CONF_AUTH_URL,
                 default=defaults.get(CONF_AUTH_URL, DEFAULT_AUTH_URL),
-            ): str,
-            vol.Optional(
+        ): str,
+        vol.Optional(
                 CONF_VERIFY_SSL,
                 default=defaults.get(CONF_VERIFY_SSL, False),
-            ): bool,
-            vol.Optional(
+        ): bool,
+        vol.Optional(
                 CONF_SIDEBAR_TITLE,
                 default=defaults.get(CONF_SIDEBAR_TITLE, ""),
             ): str,
@@ -163,7 +163,7 @@ class FrigateRecordingDownloaderConfigFlow(
 
         return self.async_show_form(
             step_id="user",
-            data_schema=_connection_schema(defaults),
+            data_schema=_connection_schema(defaults, include_access_option=True),
             errors=errors,
         )
 
