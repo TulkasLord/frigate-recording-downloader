@@ -14,6 +14,18 @@ DEFAULT_AUTH_URL = "https://127.0.0.1:8971"
 DEFAULT_SIDEBAR_TITLE = "Frigate Download"
 
 
+def get_frigate_direct_api_url(internal_url: str) -> str:
+    """Build the loopback URL for Frigate's Python API, bypassing Nginx."""
+    from urllib.parse import urlsplit, urlunsplit
+
+    parsed = urlsplit(internal_url)
+    hostname = parsed.hostname
+    if not hostname:
+        raise ValueError("Frigate internal URL must include a hostname.")
+    host = f"[{hostname}]" if ":" in hostname else hostname
+    return urlunsplit(("http", f"{host}:5001", "", "", ""))
+
+
 def get_frigate_settings(hass) -> tuple[str, str, bool]:
     """Return configured Frigate endpoints and TLS policy.
 
