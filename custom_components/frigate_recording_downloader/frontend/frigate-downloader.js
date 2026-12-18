@@ -538,27 +538,10 @@ class FrigateRecordingDownloader extends HTMLElement {
         this._setStatus("All requested recording time is available. Starting MP4 download…", "success");
       }
 
-      // Submit credentials in the POST body, never in the signed URL.
-      // Native form submission streams the MP4 without buffering it in JavaScript.
-      const form = document.createElement("form");
-      form.method = "POST";
-      form.action = data.download_path;
-      for (const [name, value] of Object.entries({
-        camera: this.querySelector("#camera").value,
-        start: String(start),
-        end: String(start + duration),
-        username,
-        password
-      })) {
-        const input = document.createElement("input");
-        input.type = "hidden";
-        input.name = name;
-        input.value = value;
-        form.append(input);
-      }
-      document.body.append(form);
-      form.submit();
-      form.remove();
+      // The ticket response sets a short-lived HttpOnly Frigate session
+      // cookie. The signed GET URL contains only non-secret recording details.
+      // A normal navigation lets the browser stream the MP4 directly to disk.
+      window.location.assign(data.download_path);
     } catch (error) {
       passwordInput.value = "";
       this._setStatus(error.message, "error");
