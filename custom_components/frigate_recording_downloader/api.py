@@ -14,7 +14,7 @@ from homeassistant.components.http.auth import async_sign_path
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
-from .const import get_frigate_settings
+from .const import get_frigate_direct_api_url, get_frigate_settings
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -456,10 +456,11 @@ class StreamDownloadView(HomeAssistantView):
         ):
             return error_response(400, "Invalid or expired download request.")
 
-        _, auth_url, verify_ssl = get_frigate_settings(hass)
+        internal_url, _, _ = get_frigate_settings(hass)
+        direct_api_url = get_frigate_direct_api_url(internal_url)
         camera = quote(camera_name, safe="")
         clip_url = (
-            f"{auth_url}/api/{camera}/start/{start_ts}/end/{end_ts}/clip.mp4"
+            f"{direct_api_url}/{camera}/start/{start_ts}/end/{end_ts}/clip.mp4"
         )
         filename = (
             f"{camera_name}_{datetime.fromtimestamp(start_ts).strftime('%Y%m%d_%H%M')}.mp4"
@@ -469,10 +470,43 @@ class StreamDownloadView(HomeAssistantView):
         response_prepared = False
         try:
             async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
+                # Authenticate directly with Frigate's Python API. Its /auth
+                # endpoint validates the JWT cookie and returns the identity
+                # headers normally added by Frigate's Nginx proxy.
+                async with frigate_session.get(
+                    f"{direct_api_url}/auth",
+                    headers={"Cookie": frigate_cookie},
+                    ssl=False,
+                    timeout=ClientTimeout(total=15),
+                ) as auth_response:
+                    if auth_response.status != 202:
+                        _LOGGER.warning(
+                            "Direct Frigate authentication returned HTTP %s for camera %s",
+                            auth_response.status,
+                            camera_name,
+                        )
+                        return error_response(
+                            401, "Frigate authentication expired or was rejected."
+                        )
+                    remote_user = auth_response.headers.get("remote-user")
+                    remote_role = auth_response.headers.get("remote-role")
+                    if not remote_user or not remote_role:
+                        _LOGGER.error(
+                            "Frigate authentication response omitted identity headers"
+                        )
+                        return error_response(
+                            502, "Frigate did not provide authenticated identity details."
+                        )
+
+                # Pass only the identity headers returned by Frigate's own
+                # authentication endpoint to the camera-scoped clip route.
                 async with frigate_session.get(
                     clip_url,
-                    headers={"Cookie": frigate_cookie},
-                    ssl=verify_ssl,
+                    headers={
+                        "remote-user": remote_user,
+                        "remote-role": remote_role,
+                    },
+                    ssl=False,
                     timeout=ClientTimeout(total=None, sock_connect=30),
                 ) as upstream:
                     if upstream.status != 200:
