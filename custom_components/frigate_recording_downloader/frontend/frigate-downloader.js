@@ -538,8 +538,9 @@ class FrigateRecordingDownloader extends HTMLElement {
         this._setStatus("All requested recording time is available. Starting MP4 download…", "success");
       }
 
-      // The ticket is random, short-lived, and single-use. Native navigation streams
-      // the response to the browser without buffering the entire video in JavaScript.
+      // The ticket response sets a short-lived HttpOnly Frigate session
+      // cookie. The signed GET URL contains only non-secret recording details.
+      // A normal navigation lets the browser stream the MP4 directly to disk.
       window.location.assign(data.download_path);
     } catch (error) {
       passwordInput.value = "";

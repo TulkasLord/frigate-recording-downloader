@@ -65,7 +65,7 @@ The manual covers installation, configuration and networking, usage, troubleshoo
 
 - The direct Frigate MP4 endpoint and login flow have been verified against Frigate 0.17.1 with a 60-second sample. Broader compatibility and end-to-end testing remain necessary.
 - Only one integration instance is supported.
-- The panel requires a Home Assistant administrator.
+- By default, the panel requires a Home Assistant administrator. Non-administrator access can be explicitly enabled in the integration options.
 - Frigate credentials are requested for each download and are not saved by this integration.
 - Do not expose Frigate's unauthenticated internal API to the internet. Use a trusted network for HTTP connections.
 

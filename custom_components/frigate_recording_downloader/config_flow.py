@@ -17,6 +17,7 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
+    CONF_ALLOW_NON_ADMIN_USERS,
     CONF_AUTH_URL,
     CONF_INTERNAL_URL,
     CONF_SIDEBAR_TITLE,
@@ -28,28 +29,36 @@ from .const import (
 )
 
 
-def _connection_schema(defaults: dict) -> vol.Schema:
+def _connection_schema(
+    defaults: dict, *, include_access_option: bool = False
+) -> vol.Schema:
     """Build the form using the latest submitted values as defaults."""
-    return vol.Schema(
-        {
-            vol.Required(
-                CONF_INTERNAL_URL,
-                default=defaults.get(CONF_INTERNAL_URL, DEFAULT_INTERNAL_URL),
-            ): str,
-            vol.Required(
-                CONF_AUTH_URL,
-                default=defaults.get(CONF_AUTH_URL, DEFAULT_AUTH_URL),
-            ): str,
+    schema = {
+        vol.Required(
+            CONF_INTERNAL_URL,
+            default=defaults.get(CONF_INTERNAL_URL, DEFAULT_INTERNAL_URL),
+        ): str,
+        vol.Required(
+            CONF_AUTH_URL,
+            default=defaults.get(CONF_AUTH_URL, DEFAULT_AUTH_URL),
+        ): str,
+        vol.Optional(
+            CONF_VERIFY_SSL,
+            default=defaults.get(CONF_VERIFY_SSL, False),
+        ): bool,
+        vol.Optional(
+            CONF_SIDEBAR_TITLE,
+            default=defaults.get(CONF_SIDEBAR_TITLE, ""),
+        ): str,
+    }
+    if include_access_option:
+        schema[
             vol.Optional(
-                CONF_VERIFY_SSL,
-                default=defaults.get(CONF_VERIFY_SSL, False),
-            ): bool,
-            vol.Optional(
-                CONF_SIDEBAR_TITLE,
-                default=defaults.get(CONF_SIDEBAR_TITLE, ""),
-            ): str,
-        }
-    )
+                CONF_ALLOW_NON_ADMIN_USERS,
+                default=defaults.get(CONF_ALLOW_NON_ADMIN_USERS, False),
+            )
+        ] = bool
+    return vol.Schema(schema)
 
 
 def _normalize_url(value: str) -> str:
@@ -82,6 +91,10 @@ async def _validate_connection(hass, user_input: dict) -> tuple[dict, dict]:
             or DEFAULT_SIDEBAR_TITLE
         ),
     }
+    if CONF_ALLOW_NON_ADMIN_USERS in user_input:
+        normalized[CONF_ALLOW_NON_ADMIN_USERS] = bool(
+            user_input[CONF_ALLOW_NON_ADMIN_USERS]
+        )
     for key in (CONF_INTERNAL_URL, CONF_AUTH_URL):
         try:
             normalized[key] = _normalize_url(user_input[key])
@@ -178,7 +191,7 @@ class FrigateRecordingDownloaderOptionsFlow(config_entries.OptionsFlow):
     """Manage Frigate connection settings."""
 
     async def async_step_init(self, user_input=None) -> FlowResult:
-        """Update Frigate endpoints and verify connectivity."""
+        """Update Frigate connection and access settings."""
         current = {**self.config_entry.data, **self.config_entry.options}
         errors = {}
         defaults = {**current, **(user_input or {})}
@@ -189,6 +202,6 @@ class FrigateRecordingDownloaderOptionsFlow(config_entries.OptionsFlow):
 
         return self.async_show_form(
             step_id="init",
-            data_schema=_connection_schema(defaults),
+            data_schema=_connection_schema(defaults, include_access_option=True),
             errors=errors,
         )

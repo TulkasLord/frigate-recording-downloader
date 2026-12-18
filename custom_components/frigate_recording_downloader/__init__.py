@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
 from .api import CamerasView, DownloadTicketView, RecordingDatesView, StreamDownloadView
-from .const import get_sidebar_title
+from .const import get_allow_non_admin_users, get_sidebar_title
 
 DOMAIN = "frigate_recording_downloader"
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -28,7 +28,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Register backend endpoints and the sidebar panel."""
     if DOMAIN not in hass.data:
         hass.data[DOMAIN] = {
-            "tickets": {},
             "static_registered": False,
         }
         hass.http.register_view(CamerasView())
@@ -59,7 +58,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             sidebar_icon="mdi:archive-arrow-down-outline",
             module_url=f"{STATIC_PATH}/frigate-downloader.js",
             embed_iframe=False,
-            require_admin=True,
+            require_admin=not get_allow_non_admin_users(entry),
             config={},
         )
 
