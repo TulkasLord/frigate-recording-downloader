@@ -456,15 +456,10 @@ class StreamDownloadView(HomeAssistantView):
         ):
             return error_response(400, "Invalid or expired download request.")
 
-        internal_url, _, verify_ssl = get_frigate_settings(hass)
+        _, auth_url, verify_ssl = get_frigate_settings(hass)
         camera = quote(camera_name, safe="")
-        # Stream large clips from Frigate's internal API endpoint. The authenticated
-        # URL may pass through Frigate's bundled Nginx proxy, whose upstream read
-        # timeout can interrupt long-running FFmpeg clip generation. The internal
-        # endpoint is already used for backend API calls; keep it private and send
-        # the Frigate session token directly as an HTTP cookie.
         clip_url = (
-            f"{internal_url}/api/{camera}/start/{start_ts}/end/{end_ts}/clip.mp4"
+            f"{auth_url}/api/{camera}/start/{start_ts}/end/{end_ts}/clip.mp4"
         )
         filename = (
             f"{camera_name}_{datetime.fromtimestamp(start_ts).strftime('%Y%m%d_%H%M')}.mp4"
