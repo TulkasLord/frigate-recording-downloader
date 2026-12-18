@@ -30,7 +30,9 @@ A Home Assistant custom integration that adds a sidebar panel for browsing and d
 
 ### Install with HACS
 
-The submission to the HACS default repository is still awaiting review. Until it is accepted, add the repository to HACS as a custom repository:
+In HACS, open **Integrations** and search for **Frigate Recording Downloader**. Once the integration is available in the HACS default repository, you can install it directly from the search results.
+
+While the HACS default-repository submission is still awaiting review, add the repository as a custom repository:
 
 [Add Frigate Recording Downloader to HACS](https://my.home-assistant.io/redirect/marketplace_repository/?owner=TulkasLord&repository=frigate-recording-downloader&category=integration)
 
