@@ -535,20 +535,25 @@ class StreamDownloadView(HomeAssistantView):
                         "X-Content-Type-Options": "nosniff",
                         "Referrer-Policy": "no-referrer",
                     }
-                    if upstream.headers.get("Content-Length"):
-                        headers["Content-Length"] = upstream.headers["Content-Length"]
-
+                    # Frigate generates this MP4 as a streaming response. Do not
+                    # copy an upstream Content-Length: the clip is produced by
+                    # FFmpeg and its response length is not known in advance.
+                    # Force the browser connection closed after the final chunk
+                    # so completion does not depend on HTTP keep-alive behavior.
                     response = web.StreamResponse(status=200, headers=headers)
+                    response.force_close()
                     response.del_cookie(
                         DOWNLOAD_COOKIE_NAME, path=DOWNLOAD_COOKIE_PATH
                     )
                     await response.prepare(request)
                     response_prepared = True
+                    bytes_sent = 0
                     try:
                         async for chunk in upstream.content.iter_chunked(
                             DOWNLOAD_CHUNK_SIZE
                         ):
                             await response.write(chunk)
+                            bytes_sent += len(chunk)
                     except (ClientError, TimeoutError, ConnectionError, OSError):
                         _LOGGER.exception(
                             "MP4 stream interrupted for camera %s", camera_name
@@ -560,6 +565,11 @@ class StreamDownloadView(HomeAssistantView):
                         return response
 
                 await response.write_eof()
+                _LOGGER.debug(
+                    "Completed MP4 download for camera %s (%s bytes)",
+                    camera_name,
+                    bytes_sent,
+                )
                 return response
         except (ClientError, TimeoutError, ConnectionError, OSError):
             _LOGGER.exception("Frigate MP4 request failed for camera %s", camera_name)
