@@ -14,7 +14,7 @@ from homeassistant.components.http.auth import async_sign_path
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
-from .const import get_frigate_settings
+from .const import get_frigate_settings, is_user_allowed
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -86,7 +86,7 @@ class CamerasView(HomeAssistantView):
 
     async def get(self, request):
         hass = request.app["hass"]
-        if not request["hass_user"].is_admin:
+        if not is_user_allowed(hass, request["hass_user"]):
             return self.json({"error": "Administrator access required."}, status_code=403)
         internal_url, _, verify_ssl = get_frigate_settings(hass)
         session = async_get_clientsession(hass)
@@ -124,7 +124,7 @@ class RecordingDatesView(HomeAssistantView):
 
     async def get(self, request):
         hass = request.app["hass"]
-        if not request["hass_user"].is_admin:
+        if not is_user_allowed(hass, request["hass_user"]):
             return self.json({"error": "Administrator access required."}, status_code=403)
         camera = request.query.get("camera", "")
 
@@ -248,7 +248,7 @@ class DownloadTicketView(HomeAssistantView):
 
     async def post(self, request):
         hass = request.app["hass"]
-        if not request["hass_user"].is_admin:
+        if not is_user_allowed(hass, request["hass_user"]):
             return self.json({"error": "Administrator access required."}, status_code=403)
         try:
             data = await request.json()
@@ -427,7 +427,7 @@ class StreamDownloadView(HomeAssistantView):
 
     async def get(self, request):
         hass = request.app["hass"]
-        if not request["hass_user"].is_admin:
+        if not is_user_allowed(hass, request["hass_user"]):
             response = self.json(
                 {"error": "Administrator access required."}, status_code=403
             )
