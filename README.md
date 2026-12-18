@@ -30,7 +30,9 @@ A Home Assistant custom integration that adds a sidebar panel for browsing and d
 
 ### Install with HACS
 
-The submission to the HACS default repository is still awaiting review. Until it is accepted, add the repository to HACS as a custom repository:
+In HACS, open **Integrations** and search for **Frigate Recording Downloader**. Once the integration is available in the HACS default repository, you can install it directly from the search results.
+
+While the HACS default-repository submission is still awaiting review, add the repository as a custom repository:
 
 [Add Frigate Recording Downloader to HACS](https://my.home-assistant.io/redirect/marketplace_repository/?owner=TulkasLord&repository=frigate-recording-downloader&category=integration)
 
@@ -63,7 +65,7 @@ The manual covers installation, configuration and networking, usage, troubleshoo
 
 - The direct Frigate MP4 endpoint and login flow have been verified against Frigate 0.17.1 with a 60-second sample. Broader compatibility and end-to-end testing remain necessary.
 - Only one integration instance is supported.
-- The panel requires a Home Assistant administrator.
+- By default, the panel requires a Home Assistant administrator. Non-administrator access can be explicitly enabled in the integration options.
 - Frigate credentials are requested for each download and are not saved by this integration.
 - Do not expose Frigate's unauthenticated internal API to the internet. Use a trusted network for HTTP connections.
 
