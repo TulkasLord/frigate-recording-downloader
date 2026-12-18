@@ -317,9 +317,7 @@ class DownloadTicketView(HomeAssistantView):
                 )
 
             # Keep Frigate authentication cookies isolated from HA's shared session.
-            async with ClientSession(
-                cookie_jar=DummyCookieJar(), auto_decompress=False
-            ) as frigate_session:
+            async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
                 async with frigate_session.post(
                     f"{auth_url}/api/login",
                     json={"user": username, "password": password},
@@ -472,7 +470,9 @@ class StreamDownloadView(HomeAssistantView):
 
         response_prepared = False
         try:
-            async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
+            async with ClientSession(
+                cookie_jar=DummyCookieJar(), auto_decompress=False
+            ) as frigate_session:
                 # Authenticate directly with Frigate's Python API. Its /auth
                 # endpoint validates the JWT cookie and returns the identity
                 # headers normally added by Frigate's Nginx proxy.
