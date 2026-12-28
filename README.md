@@ -22,7 +22,7 @@ A Home Assistant custom integration that adds a sidebar panel for browsing and d
 - Check recording availability before downloading.
 - Download available footage as MP4, preserving the source recording's speed and audio.
 - Stream downloads through Home Assistant without buffering the entire recording in the browser.
-- Keep Frigate passwords and authentication cookies on the Home Assistant backend.
+- Use a signed, short-lived download URL and a short-lived `HttpOnly` cookie for Frigate authentication.
 
 ## Quick start
 
@@ -66,7 +66,7 @@ The manual covers installation, configuration and networking, usage, troubleshoo
 - The direct Frigate MP4 endpoint and login flow have been verified against Frigate 0.17.1 with a 60-second sample. Broader compatibility and end-to-end testing remain necessary.
 - Only one integration instance is supported.
 - By default, the panel requires a Home Assistant administrator. Non-administrator access can be explicitly enabled in the integration options.
-- Frigate credentials are requested for each download and are not saved by this integration.
+- Frigate credentials are requested for each download and are not saved by this integration. The Frigate authentication token is delivered to the browser in a short-lived `HttpOnly` cookie; it is not exposed to frontend JavaScript or placed in the download URL.
 - Do not expose Frigate's unauthenticated internal API to the internet. Use a trusted network for HTTP connections.
 
 Automated validation passing does not, by itself, establish production readiness. See the detailed documentation for configuration, limitations, security details, and validation status.
