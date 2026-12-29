@@ -62,6 +62,7 @@ class FrigateRecordingDownloader extends HTMLElement {
             <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/user-guide.md" target="_blank" rel="noopener noreferrer">User guide</a>
             <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/configuration.md" target="_blank" rel="noopener noreferrer">Configuration help</a>
             <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/security.md" target="_blank" rel="noopener noreferrer">Security &amp; privacy</a>
+            <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/troubleshooting.md" target="_blank" rel="noopener noreferrer">Troubleshooting</a>
           </div>
           <label for="camera">Camera</label>
           <select id="camera"><option>Loading cameras…</option></select>
