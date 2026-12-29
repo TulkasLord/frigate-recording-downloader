@@ -128,12 +128,17 @@ def test_export_download_url(auth_url, video_path, expected):
 
 @pytest.mark.parametrize(
     "video_path",
-    [None, "/media/frigate/recordings/front_door/00.00.mp4", "/media/frigate/exports/../../config/secrets.yaml", "/media/frigate/exports/front_door_abc123.mkv", "relative/path.mp4"],
+    [
+        None,
+        "/media/frigate/recordings/front_door/00.00.mp4",
+        "/media/frigate/exports/../../config/secrets.yaml",
+        "/media/frigate/exports/front_door_abc123.mkv",
+        "relative/path.mp4",
+    ],
 )
 def test_export_download_url_rejects_unsafe_paths(video_path):
     with pytest.raises(ValueError):
         export_download_url("https://frigate.example", video_path)
-
 
 
 @pytest.mark.parametrize(
@@ -184,7 +189,6 @@ def test_three_hour_request_reports_discontinuous_recording_coverage():
     assert interval_count == 2
 
 
-
 def test_long_recording_uses_frigate_export_api_endpoints():
     # Keep the background export workflow distinct from the old direct clip URL.
     assert export_creation_url(
@@ -207,17 +211,20 @@ def test_export_cleanup_supports_current_and_legacy_endpoints():
     ) == "https://frigate.example/api/export/export-123"
 
 
-
 @pytest.mark.parametrize(
     ("export_data", "expected"),
     [
         ({"in_progress": True}, False),
         ({"in_progress": False}, True),
-        ({"in_progress": None}, True),
-        ({}, True),
+        ({"in_progress": None}, False),
+        ({}, False),
         (None, False),
         ([], False),
+        ({"status": "completed"}, False),
+        ({"in_progress": "false"}, False),
+        ({"in_progress": 0}, False),
     ],
 )
-def test_export_cleanup_waits_until_export_is_finished(export_data, expected):
+def test_export_cleanup_requires_explicit_finished_state(export_data, expected):
+    """Never authorize deletion without an explicit boolean false from Frigate."""
     assert export_cleanup_ready(export_data) is expected
