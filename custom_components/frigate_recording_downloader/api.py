@@ -15,7 +15,12 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
 from .const import get_frigate_settings, is_user_allowed
-from .recording import available_recording_seconds, export_download_url
+from .recording import (
+    available_recording_seconds,
+    download_bytes_match,
+    export_download_url,
+    export_job_state,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -462,14 +467,15 @@ class ExportStatusView(HomeAssistantView):
 
                 if job:
                     job_status = str(job.get("status", "")).lower()
-                    if job_status in {"failed", "cancelled", "canceled"}:
+                    state = export_job_state(job_status)
+                    if state == "failed":
                         return self.json(
                             {
                                 "status": "failed",
                                 "error": job.get("error_message") or "Frigate could not complete this export.",
                             }
                         )
-                    if job_status not in {"success", "completed"}:
+                    if state != "ready":
                         return self.json(
                             {
                                 "status": "running",
@@ -643,7 +649,7 @@ class StreamDownloadView(HomeAssistantView):
                         # A short upstream response must remain an incomplete
                         # HTTP download. Do not send EOF, which could make a
                         # truncated MP4 look like a successful transfer.
-                        if expected_bytes is not None and bytes_sent != expected_bytes:
+                        if not download_bytes_match(bytes_sent, expected_bytes):
                             raise ConnectionError(
                                 f"Frigate export ended early: received {bytes_sent} "
                                 f"of {expected_bytes} bytes."
