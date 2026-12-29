@@ -191,7 +191,14 @@ class FrigateRecordingDownloader extends HTMLElement {
         // which can make browser Back navigation appear to bounce through
         // Home Assistant's dashboard.
         const settingsWindow = window.open(this._integrationSettingsUrl, "_blank");
-        if (settingsWindow) settingsWindow.opener = null;
+        if (settingsWindow) {
+          settingsWindow.opener = null;
+        } else {
+          this._setStatus(
+            "The settings tab was blocked by your browser. Allow pop-ups for Home Assistant and try again.",
+            "warning"
+          );
+        }
       });
       this._prepareIntegrationSettings(settingsButton);
     }
