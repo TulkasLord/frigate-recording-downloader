@@ -27,6 +27,7 @@ from .recording import (
     export_job_url,
     export_record_url,
     legacy_export_cleanup_url,
+    stale_downloader_export_id,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -62,6 +63,55 @@ async def _delete_frigate_export(session, auth_url, export_id, headers, verify_s
         ) as response:
             status = response.status
     return status
+
+
+
+async def _cleanup_stale_downloader_exports(session, auth_url, headers, verify_ssl):
+    """Remove only completed downloader exports older than 24 hours."""
+    try:
+        async with session.get(
+            f"{auth_url.rstrip('/')}/api/exports",
+            headers=headers,
+            ssl=verify_ssl,
+            timeout=ClientTimeout(total=20),
+        ) as response:
+            if response.status != 200:
+                _LOGGER.warning(
+                    "Could not check old Frigate exports for cleanup: HTTP %s.",
+                    response.status,
+                )
+                return
+            exports = await response.json()
+
+        if not isinstance(exports, list):
+            _LOGGER.warning("Frigate returned an invalid export list; skipping old-export cleanup.")
+            return
+
+        now = time.time()
+        for exported in exports:
+            export_id = stale_downloader_export_id(exported, now)
+            if export_id is None:
+                continue
+            try:
+                status = await _delete_frigate_export(
+                    session, auth_url, export_id, headers, verify_ssl
+                )
+                if status in (200, 204, 404):
+                    _LOGGER.info("Removed stale Frigate downloader export %s.", export_id)
+                else:
+                    _LOGGER.warning(
+                        "Could not remove stale Frigate downloader export %s: HTTP %s.",
+                        export_id,
+                        status,
+                    )
+            except (ClientError, TimeoutError):
+                _LOGGER.warning(
+                    "Could not remove stale Frigate downloader export %s.",
+                    export_id,
+                    exc_info=True,
+                )
+    except (ClientError, TimeoutError, ValueError):
+        _LOGGER.warning("Could not inspect old Frigate exports for cleanup.", exc_info=True)
 
 
 async def _cleanup_abandoned_export(export_id, auth_url, verify_ssl, frigate_token):
@@ -465,6 +515,14 @@ class DownloadTicketView(HomeAssistantView):
 
         try:
             async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
+                # Sweep old temporary exports before creating another one. The
+                # helper only targets this integration's completed exports.
+                await _cleanup_stale_downloader_exports(
+                    frigate_session,
+                    auth_url,
+                    {"Cookie": f"frigate_token={frigate_token}"},
+                    verify_ssl,
+                )
                 async with frigate_session.post(
                     export_creation_url(auth_url, camera, start_ts, end_ts),
                     json={"source": "recordings"},
