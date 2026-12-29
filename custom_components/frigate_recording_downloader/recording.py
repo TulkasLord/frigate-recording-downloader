@@ -73,10 +73,16 @@ def export_download_url(auth_url, video_path):
     return f"{auth_url.rstrip('/')}/exports/{quote(filename, safe='')}"
 
 
-
 def export_cleanup_ready(export_data):
-    """Return whether a Frigate export is no longer being written."""
-    return isinstance(export_data, dict) and not export_data.get("in_progress", False)
+    """Return true only when Frigate explicitly confirms the export is finished.
+
+    Missing or malformed progress metadata must never authorize deletion: doing
+    so could remove an export while Frigate is still writing the MP4.
+    """
+    return (
+        isinstance(export_data, dict)
+        and export_data.get("in_progress") is False
+    )
 
 
 def export_job_state(status):
@@ -92,7 +98,6 @@ def export_job_state(status):
 def download_bytes_match(bytes_sent, expected_bytes):
     """Return whether a streamed response matches its declared content length."""
     return expected_bytes is None or bytes_sent == expected_bytes
-
 
 
 def export_creation_url(auth_url, camera, start_ts, end_ts):
