@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Frigate connection",
-        "description": "Enter the base URLs for Frigate's internal API and authenticated API. Enable certificate verification for HTTPS endpoints with certificates trusted by Home Assistant. Disable it only for self-signed certificates on a trusted network.",
+        "description": "Enter the base URLs for Frigate's internal API and authenticated API. Enable certificate verification for HTTPS endpoints with certificates trusted by Home Assistant. Disable it only for self-signed certificates on a trusted network. See the [configuration guide](https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/configuration.md) and [troubleshooting guide](https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/troubleshooting.md) for help.",
         "data": {
           "internal_url": "Internal API URL (camera discovery and calendar)",
           "auth_url": "Authenticated API URL (login and MP4 downloads)",
@@ -30,7 +30,7 @@
     "step": {
       "init": {
         "title": "Frigate connection settings",
-        "description": "Enter the base URLs for Frigate's internal API and authenticated API. Enable certificate verification for HTTPS endpoints with certificates trusted by Home Assistant. Disable it only for self-signed certificates on a trusted network.",
+        "description": "Enter the base URLs for Frigate's internal API and authenticated API. Enable certificate verification for HTTPS endpoints with certificates trusted by Home Assistant. Disable it only for self-signed certificates on a trusted network. See the [configuration guide](https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/configuration.md) and [troubleshooting guide](https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/troubleshooting.md) for help.",
         "data": {
           "internal_url": "Internal API URL (camera discovery and calendar)",
           "auth_url": "Authenticated API URL (login and MP4 downloads)",
