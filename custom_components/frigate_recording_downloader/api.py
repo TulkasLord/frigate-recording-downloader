@@ -338,6 +338,47 @@ class DownloadTicketView(HomeAssistantView):
                 status_code=404,
             )
 
+        camera_path = quote(camera, safe="")
+        try:
+            async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
+                async with frigate_session.post(
+                    f"{auth_url}/api/export/{camera_path}/start/{start_ts}/end/{end_ts}",
+                    json={"source": "recordings"},
+                    headers={"Cookie": f"frigate_token={frigate_token}"},
+                    ssl=verify_ssl,
+                    timeout=ClientTimeout(total=30),
+                ) as export_response:
+                    export_data = await export_response.json()
+                    if export_response.status not in (200, 202):
+                        _LOGGER.warning(
+                            "Frigate export creation returned HTTP %s for camera %s: %s",
+                            export_response.status,
+                            camera,
+                            export_data.get("message", "no details"),
+                        )
+                        return self.json(
+                            {
+                                "error": export_data.get("message")
+                                or f"Frigate could not start the export (HTTP {export_response.status})."
+                            },
+                            status_code=502,
+                        )
+                    export_id = export_data.get("export_id")
+                    if export_data.get("success") is not True or not isinstance(export_id, str):
+                        return self.json(
+                            {
+                                "error": export_data.get("message")
+                                or "Frigate did not return a valid export ID."
+                            },
+                            status_code=502,
+                        )
+        except (ClientError, TimeoutError, ValueError):
+            _LOGGER.exception("Unable to start Frigate export for camera %s", camera)
+            return self.json(
+                {"error": "Could not start the Frigate MP4 export. Check the Frigate connection and logs."},
+                status_code=502,
+            )
+
         # The export ID is non-secret, but both endpoints are signed and require
         # the short-lived HttpOnly Frigate cookie set below.
         export_query = urlencode({"export_id": export_id})
