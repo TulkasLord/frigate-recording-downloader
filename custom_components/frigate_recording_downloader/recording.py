@@ -150,7 +150,7 @@ def stale_downloader_export_id(export_data, now, max_age_seconds=24 * 60 * 60):
         or not isinstance(video_path, str)
         or not math.isfinite(created_at)
         or created_at > now
-        or now - created_at < max_age_seconds
+        or now - created_at <= max_age_seconds
     ):
         return None
 
