@@ -835,12 +835,12 @@ class FrigateRecordingDownloader extends HTMLElement {
       progressDialog.close();
       if (partialFootage) {
         this._setStatus(
-          `DOWNLOAD STARTED — POSSIBLY INCOMPLETE: You requested ${requestedDuration}; Frigate found about ${availableDuration} of recorded footage. The MP4 may be shorter than requested and may contain gaps.`,
+          `Frigate finished preparing the MP4. Your browser download has been requested. Frigate found about ${availableDuration} for the requested ${requestedDuration}, so the file may be shorter or contain gaps. Check your browser's Downloads to confirm the transfer completed.`,
           "warning"
         );
       } else {
         this._setStatus(
-          `Frigate export is ready. Starting MP4 download… Requested duration: ${requestedDuration}. Check the downloaded file to confirm its actual duration.`,
+          `Frigate finished preparing the MP4. Your browser download has been requested for the requested ${requestedDuration}. Check your browser's Downloads to confirm the transfer completed; Home Assistant cannot detect when the browser finishes saving the file.`,
           "success"
         );
       }
