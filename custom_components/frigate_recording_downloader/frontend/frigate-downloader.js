@@ -187,18 +187,9 @@ class FrigateRecordingDownloader extends HTMLElement {
           return;
         }
 
-        // Open the final URL directly. Avoid an about:blank redirect entry,
-        // which can make browser Back navigation appear to bounce through
-        // Home Assistant's dashboard.
-        const settingsWindow = window.open(this._integrationSettingsUrl, "_blank");
-        if (settingsWindow) {
-          settingsWindow.opener = null;
-        } else {
-          this._setStatus(
-            "The settings tab was blocked by your browser. Allow pop-ups for Home Assistant and try again.",
-            "warning"
-          );
-        }
+        // Navigate in the current tab so the browser history retains
+        // this panel as the return destination.
+        window.location.assign(this._integrationSettingsUrl);
       });
       this._prepareIntegrationSettings(settingsButton);
     }
