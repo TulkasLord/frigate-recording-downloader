@@ -76,6 +76,7 @@ class FrigateRecordingDownloader extends HTMLElement {
         .export-progress-notice { padding:11px 13px; border-radius:8px; background:var(--secondary-background-color); color:var(--secondary-text-color); font-size:13px; line-height:1.45; }
         #reopen-export { position:fixed; z-index:20; right:20px; bottom:20px; margin:0; box-shadow:0 3px 12px #0004; }
         #export-progress p { margin:12px 0; }
+        .export-elapsed { margin:0 0 12px !important; color:var(--secondary-text-color); font-size:13px; font-variant-numeric:tabular-nums; }
         .export-progress-track { height:12px; overflow:hidden; border-radius:999px; background:var(--secondary-background-color); }
         .export-progress-fill { width:0%; height:100%; border-radius:inherit; background:var(--primary-color); transition:width .35s ease; }
         .export-progress-fill.indeterminate { width:35%; animation:export-progress-slide 1.4s ease-in-out infinite alternate; }
@@ -190,6 +191,7 @@ class FrigateRecordingDownloader extends HTMLElement {
           <button class="dialog-close" id="hide-export" type="button" aria-label="Hide progress panel" title="Hide">×</button>
         </div>
         <p id="export-progress-message" role="status" aria-live="polite">Connecting to Frigate…</p>
+        <p class="export-elapsed" id="export-elapsed" aria-live="off">Elapsed time: 00:00</p>
         <div class="export-progress-track" role="progressbar" aria-label="Frigate export progress" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Preparing">
           <div class="export-progress-fill indeterminate" id="export-progress-fill"></div>
         </div>
@@ -634,6 +636,36 @@ class FrigateRecordingDownloader extends HTMLElement {
     this.querySelector("#credentials").showModal();
   }
 
+  _formatElapsedTime(totalSeconds) {
+    const seconds = Math.max(0, Math.floor(totalSeconds));
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const remainder = seconds % 60;
+    const pad = value => String(value).padStart(2, "0");
+    return hours
+      ? `${pad(hours)}:${pad(minutes)}:${pad(remainder)}`
+      : `${pad(minutes)}:${pad(remainder)}`;
+  }
+
+  _startExportTimer() {
+    this._stopExportTimer();
+    this._exportStartedAt = Date.now();
+    const update = () => {
+      const elapsed = (Date.now() - this._exportStartedAt) / 1000;
+      this.querySelector("#export-elapsed").textContent =
+        `Elapsed time: ${this._formatElapsedTime(elapsed)}`;
+    };
+    update();
+    this._exportTimer = setInterval(update, 1000);
+  }
+
+  _stopExportTimer() {
+    if (this._exportTimer) {
+      clearInterval(this._exportTimer);
+      this._exportTimer = null;
+    }
+  }
+
   _setExportProgress(message, percent = null) {
     const dialog = this.querySelector("#export-progress");
     const fill = this.querySelector("#export-progress-fill");
@@ -666,6 +698,7 @@ class FrigateRecordingDownloader extends HTMLElement {
   _cancelExport() {
     if (!this._exportAbortController) return;
     this._exportActive = false;
+    this._stopExportTimer();
     this.querySelector("#reopen-export").hidden = true;
     this._exportCancelled = true;
     this._exportAbortController.abort();
@@ -789,6 +822,7 @@ class FrigateRecordingDownloader extends HTMLElement {
       // modeless, cancellable panel so Home Assistant remains usable.
       this._exportCancelled = false;
       this._exportActive = true;
+      this._startExportTimer();
       this._exportAbortController = new AbortController();
       const progressDialog = this.querySelector("#export-progress");
       this._setExportProgress("Connecting to Frigate…");
@@ -796,6 +830,7 @@ class FrigateRecordingDownloader extends HTMLElement {
       await this._waitForExport(data.status_path);
       if (this._exportCancelled) return;
       this._exportActive = false;
+      this._stopExportTimer();
       this.querySelector("#reopen-export").hidden = true;
       progressDialog.close();
       if (partialFootage) {
@@ -814,6 +849,7 @@ class FrigateRecordingDownloader extends HTMLElement {
       passwordInput.value = "";
       if (!(this._exportCancelled && error.name === "AbortError")) {
         this._exportActive = false;
+        this._stopExportTimer();
         this.querySelector("#reopen-export").hidden = true;
         this.querySelector("#export-progress").close();
         this._setStatus(error.message, "error");
