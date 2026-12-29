@@ -2,6 +2,8 @@
 
 A Home Assistant custom integration that adds a sidebar panel for downloading MP4 recordings directly from Frigate.
 
+**Project website:** [Frigate Recording Downloader](https://tulkaslord.github.io/frigate-recording-downloader/) — an overview of the integration, screenshots, installation steps, and security information.
+
 ## Project status
 
 **Early development (0.x) — not yet recommended for production use.**
