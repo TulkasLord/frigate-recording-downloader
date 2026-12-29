@@ -2,6 +2,8 @@
 
 > **Development-stage software:** Frigate Recording Downloader is in the 0.x early-development series and is not yet recommended for production use. Review the [project status](index.md#project-status) before installing it.
 
+**Project website:** [Frigate Recording Downloader](https://tulkaslord.github.io/frigate-recording-downloader/) — see the screenshots and quick installation overview before following this detailed guide.
+
 ## Requirements
 
 - Home Assistant with support for custom integrations.
