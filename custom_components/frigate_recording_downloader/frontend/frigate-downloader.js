@@ -279,6 +279,9 @@ class FrigateRecordingDownloader extends HTMLElement {
     this.querySelector("#export-progress").addEventListener("close", () => {
       this.querySelector("#reopen-export").hidden = !this._exportActive;
     });
+    window.addEventListener("pagehide", () => {
+      if (this._exportActive) this._notifyExportCancel();
+    });
     this._renderCalendar();
     this._updatePeriod();
     await this._loadCameras();
@@ -695,8 +698,21 @@ class FrigateRecordingDownloader extends HTMLElement {
     this.querySelector("#reopen-export").hidden = !this._exportActive;
   }
 
+  _notifyExportCancel() {
+    if (!this._exportCancelPath) return;
+    const cancelPath = this._exportCancelPath;
+    this._exportCancelPath = null;
+    fetch(cancelPath, {
+      method: "POST",
+      headers: this._headers(),
+      credentials: "same-origin",
+      keepalive: true
+    }).catch(() => {});
+  }
+
   _cancelExport() {
     if (!this._exportAbortController) return;
+    this._notifyExportCancel();
     this._exportActive = false;
     this._stopExportTimer();
     this.querySelector("#reopen-export").hidden = true;
@@ -827,6 +843,7 @@ class FrigateRecordingDownloader extends HTMLElement {
       // Frigate prepares longer recordings as background exports. Show a
       // modeless, cancellable panel so Home Assistant remains usable.
       this._exportCancelled = false;
+      this._exportCancelPath = data.cancel_path;
       this._exportActive = true;
       this._startExportTimer();
       this._exportAbortController = new AbortController();
@@ -836,6 +853,7 @@ class FrigateRecordingDownloader extends HTMLElement {
       await this._waitForExport(data.status_path);
       if (this._exportCancelled) return;
       this._exportActive = false;
+      this._exportCancelPath = null;
       this._stopExportTimer();
       this.querySelector("#reopen-export").hidden = true;
       progressDialog.close();
@@ -857,6 +875,7 @@ class FrigateRecordingDownloader extends HTMLElement {
         const message = error instanceof TypeError
           ? "Could not connect to Home Assistant or Frigate. Check your network connection and try again."
           : error.message;
+        if (this._exportActive) this._notifyExportCancel();
         this._exportActive = false;
         this._stopExportTimer();
         this.querySelector("#reopen-export").hidden = true;
@@ -866,6 +885,7 @@ class FrigateRecordingDownloader extends HTMLElement {
       }
     } finally {
       this._exportAbortController = null;
+      this._exportCancelPath = null;
       button.disabled = false;
       button.textContent = "Authenticate & download";
     }
