@@ -745,9 +745,15 @@ class FrigateRecordingDownloader extends HTMLElement {
         this._setExportProgress(`Preparing MP4 in Frigate: ${step}${progress}. Large recordings may take several minutes…`, Number.isFinite(percent) && percent >= 0 && percent <= 100 ? percent : null);
       } catch (error) {
         if (error.name === "AbortError" && this._exportCancelled) return;
-        if (error instanceof TypeError && temporaryFailures < 5) {
-          temporaryFailures += 1;
-          this._setExportProgress("Connection to Frigate was interrupted. Retrying…");
+        if (error instanceof TypeError) {
+          if (temporaryFailures < 5) {
+            temporaryFailures += 1;
+            this._setExportProgress("Connection to Frigate was interrupted. Retrying…");
+          } else {
+            throw new Error(
+              "Could not maintain a connection to Home Assistant or Frigate after several attempts. Check your network connection and try again."
+            );
+          }
         } else {
           throw error;
         }
@@ -848,12 +854,15 @@ class FrigateRecordingDownloader extends HTMLElement {
     } catch (error) {
       passwordInput.value = "";
       if (!(this._exportCancelled && error.name === "AbortError")) {
+        const message = error instanceof TypeError
+          ? "Could not connect to Home Assistant or Frigate. Check your network connection and try again."
+          : error.message;
         this._exportActive = false;
         this._stopExportTimer();
         this.querySelector("#reopen-export").hidden = true;
         this.querySelector("#export-progress").close();
-        this._setStatus(error.message, "error");
-        this._setAuthStatus(error.message, "error");
+        this._setStatus(message, "error");
+        this._setAuthStatus(message, "error");
       }
     } finally {
       this._exportAbortController = null;
