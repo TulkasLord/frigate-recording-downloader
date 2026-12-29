@@ -14,8 +14,7 @@
           "sidebar_title": "Customize the name shown in the Home Assistant sidebar. Leave blank to use the default name: Frigate Download.",
           "internal_url": "Used by Home Assistant to discover cameras and check which dates contain recordings. Enter the Frigate base URL reachable from Home Assistant, including the port if needed.",
           "auth_url": "Used for Frigate authentication and MP4 downloads. This may be a different address when the authenticated endpoint is exposed through a reverse proxy.",
-          "verify_ssl": "Keep enabled when Frigate uses a certificate trusted by Home Assistant. Disable only for a self-signed certificate on a trusted network.",
-          "allow_non_admin_users": "Off by default. When enabled, authenticated non-administrator users can access the downloader. Only enable this if those users should be allowed to view and download camera recordings."
+          "verify_ssl": "Keep enabled when Frigate uses a certificate trusted by Home Assistant. Disable only for a self-signed certificate on a trusted network."
         }
       }
     },
