@@ -602,6 +602,53 @@ class FrigateRecordingDownloader extends HTMLElement {
     this.querySelector("#credentials").showModal();
   }
 
+  async _waitForExport(statusPath) {
+    if (!statusPath) throw new Error("Frigate did not return an export status URL.");
+
+    const deadline = Date.now() + 6 * 60 * 60 * 1000;
+    let temporaryFailures = 0;
+
+    while (Date.now() < deadline) {
+      try {
+        const response = await fetch(statusPath, { headers: this._headers() });
+        const data = await this._readResponse(response);
+        if (!response.ok) {
+          if (response.status >= 500 && temporaryFailures < 5) {
+            temporaryFailures += 1;
+            this._setStatus("Waiting for Frigate to respond…", "warning");
+            await new Promise(resolve => setTimeout(resolve, 3000));
+            continue;
+          }
+          throw new Error(data.error || `Export status check failed (HTTP ${response.status}).`);
+        }
+        temporaryFailures = 0;
+
+        if (data.status === "ready") return;
+        if (data.status === "failed") {
+          throw new Error(data.error || "Frigate could not complete the MP4 export.");
+        }
+
+        const step = String(data.current_step || "preparing").replaceAll("_", " ");
+        const percent = Number(data.progress_percent);
+        const progress = Number.isFinite(percent) && percent > 0
+          ? ` · ${Math.round(percent)}%`
+          : "";
+        this._setStatus(`Preparing MP4 in Frigate: ${step}${progress}. Large recordings may take several minutes…`, "info");
+      } catch (error) {
+        if (error instanceof TypeError && temporaryFailures < 5) {
+          temporaryFailures += 1;
+          this._setStatus("Connection to Frigate was interrupted. Retrying…", "warning");
+        } else {
+          throw error;
+        }
+      }
+
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+
+    throw new Error("Frigate is still preparing this export after six hours. Check Frigate's Exports page and logs.");
+  }
+
   async _createTicket() {
     const dialog = this.querySelector("#credentials");
     const button = this.querySelector("#confirm");
@@ -645,9 +692,11 @@ class FrigateRecordingDownloader extends HTMLElement {
         this._setStatus("All requested recording time is available. Starting MP4 download…", "success");
       }
 
-      // The ticket response sets a short-lived HttpOnly Frigate session
-      // cookie. The signed GET URL contains only non-secret recording details.
-      // A normal navigation lets the browser stream the MP4 directly to disk.
+      // Frigate prepares longer recordings as background exports. Poll the
+      // signed status URL so the user sees progress before the browser starts
+      // downloading the completed MP4.
+      await this._waitForExport(data.status_path);
+      this._setStatus("Frigate export is ready. Starting MP4 download…", "success");
       window.location.assign(data.download_path);
     } catch (error) {
       passwordInput.value = "";
