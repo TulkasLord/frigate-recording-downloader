@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from pathlib import PurePosixPath
 from urllib.parse import quote
 
@@ -126,3 +127,46 @@ def export_cleanup_url(auth_url):
 def legacy_export_cleanup_url(auth_url, export_id):
     """Build the legacy single-export cleanup endpoint."""
     return f"{auth_url.rstrip('/')}/api/export/{quote(export_id, safe='')}"
+
+
+
+def stale_downloader_export_id(export_data, now, max_age_seconds=24 * 60 * 60):
+    """Return the ID of an old, completed export created by this integration."""
+    if not isinstance(export_data, dict) or export_data.get("in_progress") is not False:
+        return None
+
+    camera = export_data.get("camera")
+    export_id = export_data.get("id")
+    video_path = export_data.get("video_path")
+    try:
+        created_at = float(export_data.get("date"))
+    except (TypeError, ValueError):
+        return None
+
+    if (
+        not isinstance(camera, str)
+        or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", camera)
+        or not isinstance(export_id, str)
+        or not isinstance(video_path, str)
+        or not math.isfinite(created_at)
+        or created_at > now
+        or now - created_at < max_age_seconds
+    ):
+        return None
+
+    prefix, separator, suffix = export_id.rpartition("_")
+    if prefix != camera or not separator or not re.fullmatch(r"[a-z0-9]{6}", suffix):
+        return None
+
+    filename = PurePosixPath(video_path).name
+    expected = (
+        rf"{re.escape(camera)}_\d{{8}}_\d{{6}}-"
+        rf"\d{{8}}_\d{{6}}_{re.escape(suffix)}\.mp4"
+    )
+    if (
+        PurePosixPath(video_path).parent != PurePosixPath("/media/frigate/exports")
+        or not re.fullmatch(expected, filename)
+    ):
+        return None
+
+    return export_id
