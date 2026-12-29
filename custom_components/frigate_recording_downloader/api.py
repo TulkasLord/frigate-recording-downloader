@@ -19,6 +19,7 @@ from .const import get_frigate_settings, is_user_allowed
 from .recording import (
     available_recording_seconds,
     download_bytes_match,
+    export_cleanup_ready,
     export_cleanup_url,
     export_creation_url,
     export_download_url,
@@ -101,7 +102,7 @@ async def _cleanup_abandoned_export(hass, export_id, auth_url, verify_ssl, friga
                             continue
                         exported = await response.json()
 
-                    if not exported.get("in_progress", False):
+                    if export_cleanup_ready(exported):
                         status = await _delete_frigate_export(
                             session, auth_url, export_id, headers, verify_ssl
                         )
