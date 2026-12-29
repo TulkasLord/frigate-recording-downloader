@@ -387,9 +387,12 @@ class DownloadTicketView(HomeAssistantView):
             f"{DOWNLOAD_STATUS_PATH}?{export_query}",
             timedelta(seconds=DOWNLOAD_URL_TTL_SECONDS),
         )
+        download_query = urlencode(
+            {"export_id": export_id, "camera": camera, "start": start_ts}
+        )
         download_path = async_sign_path(
             hass,
-            f"{DOWNLOAD_COOKIE_PATH}?{export_query}",
+            f"{DOWNLOAD_COOKIE_PATH}?{download_query}",
             timedelta(seconds=DOWNLOAD_URL_TTL_SECONDS),
         )
         response = self.json(
@@ -544,14 +547,24 @@ class StreamDownloadView(HomeAssistantView):
             return response
 
         export_id = request.query.get("export_id", "")
+        camera_name = request.query.get("camera", "")
+        try:
+            start_ts = int(request.query.get("start", ""))
+        except (TypeError, ValueError):
+            return error_response(400, "Invalid download request.")
         frigate_token = request.cookies.get(DOWNLOAD_COOKIE_NAME)
-        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,160}", export_id) or not frigate_token:
+        if (
+            not re.fullmatch(r"[A-Za-z0-9_.-]{1,160}", export_id)
+            or not CAMERA_RE.fullmatch(camera_name)
+            or start_ts < 0
+            or not frigate_token
+        ):
             return error_response(400, "Invalid or expired export request.")
 
         _, auth_url, verify_ssl = get_frigate_settings(hass)
         headers = {"Cookie": f"frigate_token={frigate_token}"}
         encoded_id = quote(export_id, safe="")
-        filename = f"frigate_recording_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mp4"
+        filename = f"{camera_name}_{datetime.fromtimestamp(start_ts).strftime('%Y%m%d_%H%M')}.mp4"
         response_prepared = False
         export_ready = False
 
@@ -580,7 +593,7 @@ class StreamDownloadView(HomeAssistantView):
                         download_url,
                         headers=headers,
                         ssl=verify_ssl,
-                        timeout=ClientTimeout(total=None, sock_connect=30),
+                        timeout=ClientTimeout(total=None, sock_connect=30, sock_read=300),
                     ) as upstream:
                         if upstream.status != 200:
                             _LOGGER.warning(
