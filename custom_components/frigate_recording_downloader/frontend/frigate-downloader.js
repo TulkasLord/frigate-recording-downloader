@@ -71,7 +71,10 @@ class FrigateRecordingDownloader extends HTMLElement {
         .actions { display:flex; gap:10px; justify-content:flex-end; }
         .actions button.secondary { background:var(--secondary-background-color); color:var(--primary-text-color); }
         #export-progress { width:min(440px, calc(100% - 48px)); padding:24px; }
-        #export-progress::backdrop { background:#0009; }
+        #export-progress[open] { position:fixed; inset: auto 24px 24px auto; margin:0; }
+        #export-progress::backdrop { background:transparent; }
+        .export-progress-notice { padding:11px 13px; border-radius:8px; background:var(--secondary-background-color); color:var(--secondary-text-color); font-size:13px; line-height:1.45; }
+        #reopen-export { position:fixed; z-index:20; right:20px; bottom:20px; margin:0; box-shadow:0 3px 12px #0004; }
         #export-progress p { margin:12px 0; }
         .export-progress-track { height:12px; overflow:hidden; border-radius:999px; background:var(--secondary-background-color); }
         .export-progress-fill { width:0%; height:100%; border-radius:inherit; background:var(--primary-color); transition:width .35s ease; }
@@ -180,13 +183,17 @@ class FrigateRecordingDownloader extends HTMLElement {
           </div>
         </form>
       </dialog>
+      <button id="reopen-export" type="button" hidden>MP4 export in progress · Show status</button>
       <dialog id="export-progress" aria-labelledby="export-progress-title">
-        <h2 id="export-progress-title">Preparing your MP4</h2>
+        <div class="dialog-head">
+          <h2 id="export-progress-title">Preparing your MP4</h2>
+          <button class="dialog-close" id="hide-export" type="button" aria-label="Hide progress panel" title="Hide">×</button>
+        </div>
         <p id="export-progress-message" role="status" aria-live="polite">Connecting to Frigate…</p>
         <div class="export-progress-track" role="progressbar" aria-label="Frigate export progress" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Preparing">
           <div class="export-progress-fill indeterminate" id="export-progress-fill"></div>
         </div>
-        <p class="muted">Large recordings may take several minutes. You can cancel while Frigate prepares the export.</p>
+        <p class="export-progress-notice">Large recordings can take several minutes, and progress may pause while Frigate copies video. You can keep using Home Assistant. Hide this panel or press Escape to dismiss it; the download will continue in the background. Reopen it using the “MP4 export in progress” button. Cancel stops waiting for the download, but may not stop Frigate's export job.</p>
         <div class="export-progress-actions">
           <button id="cancel-export" type="button">Cancel</button>
         </div>
@@ -265,9 +272,10 @@ class FrigateRecordingDownloader extends HTMLElement {
     this.querySelector("#cancel-credentials").addEventListener("click", closeDialog);
     this.querySelector("#close-credentials").addEventListener("click", closeDialog);
     this.querySelector("#cancel-export").addEventListener("click", () => this._cancelExport());
-    this.querySelector("#export-progress").addEventListener("cancel", event => {
-      event.preventDefault();
-      this._cancelExport();
+    this.querySelector("#hide-export").addEventListener("click", () => this._hideExportProgress());
+    this.querySelector("#reopen-export").addEventListener("click", () => this._showExportProgress());
+    this.querySelector("#export-progress").addEventListener("close", () => {
+      this.querySelector("#reopen-export").hidden = !this._exportActive;
     });
     this._renderCalendar();
     this._updatePeriod();
@@ -644,8 +652,22 @@ class FrigateRecordingDownloader extends HTMLElement {
     }
   }
 
+  _showExportProgress() {
+    const dialog = this.querySelector("#export-progress");
+    if (!dialog.open && this._exportActive) dialog.show();
+    this.querySelector("#reopen-export").hidden = true;
+  }
+
+  _hideExportProgress() {
+    const dialog = this.querySelector("#export-progress");
+    if (dialog.open) dialog.close();
+    this.querySelector("#reopen-export").hidden = !this._exportActive;
+  }
+
   _cancelExport() {
     if (!this._exportAbortController) return;
+    this._exportActive = false;
+    this.querySelector("#reopen-export").hidden = true;
     this._exportCancelled = true;
     this._exportAbortController.abort();
     this.querySelector("#export-progress").close();
@@ -752,18 +774,23 @@ class FrigateRecordingDownloader extends HTMLElement {
       // Frigate prepares longer recordings as background exports. Show a
       // blocking, cancellable dialog while polling for completion.
       this._exportCancelled = false;
+      this._exportActive = true;
       this._exportAbortController = new AbortController();
       const progressDialog = this.querySelector("#export-progress");
       this._setExportProgress("Connecting to Frigate…");
-      progressDialog.showModal();
+      progressDialog.show();
       await this._waitForExport(data.status_path);
       if (this._exportCancelled) return;
+      this._exportActive = false;
+      this.querySelector("#reopen-export").hidden = true;
       progressDialog.close();
       this._setStatus("Frigate export is ready. Starting MP4 download…", "success");
       window.location.assign(data.download_path);
     } catch (error) {
       passwordInput.value = "";
       if (!(this._exportCancelled && error.name === "AbortError")) {
+        this._exportActive = false;
+        this.querySelector("#reopen-export").hidden = true;
         this.querySelector("#export-progress").close();
         this._setStatus(error.message, "error");
         this._setAuthStatus(error.message, "error");
