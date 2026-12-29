@@ -446,7 +446,6 @@ class ExportStatusView(HomeAssistantView):
 
         _, auth_url, verify_ssl = get_frigate_settings(hass)
         headers = {"Cookie": f"frigate_token={frigate_token}"}
-        encoded_id = quote(export_id, safe="")
 
         try:
             async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
@@ -585,7 +584,7 @@ class StreamDownloadView(HomeAssistantView):
             async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
                 try:
                     async with frigate_session.get(
-                        f"{auth_url}/api/exports/{encoded_id}",
+                        export_record_url(auth_url, export_id),
                         headers=headers,
                         ssl=verify_ssl,
                         timeout=ClientTimeout(total=20),
