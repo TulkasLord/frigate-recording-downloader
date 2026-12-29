@@ -51,22 +51,47 @@ class FrigateRecordingDownloader extends HTMLElement {
         .help-links { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
         .help-button { display:inline-block; padding:7px 11px; border:1px solid var(--divider-color); border-radius:7px; color:var(--primary-color); text-decoration:none; font-size:13px; font-weight:500; }
         .help-button:hover { background:var(--secondary-background-color); }
+        .panel-header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+        .panel-header h1 { margin:0 0 8px; }
+        .header-actions { display:flex; flex:0 0 auto; gap:8px; }
+        .icon-button { display:inline-flex; align-items:center; justify-content:center; width:40px; height:40px; margin:0; padding:0; border:1px solid var(--divider-color); border-radius:9px; background:var(--secondary-background-color); color:var(--primary-text-color); }
+        .icon-button ha-icon { --mdc-icon-size:21px; }
+        .icon-button:focus-visible, .help-tip summary:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+        .field-label { display:flex; align-items:center; gap:7px; margin:18px 0 7px; font-weight:500; }
+        .field-label label { margin:0; }
+        .help-tip { position:relative; display:inline-flex; }
+        .help-tip summary { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:50%; color:var(--secondary-text-color); cursor:pointer; list-style:none; }
+        .help-tip summary::-webkit-details-marker { display:none; }
+        .help-tip summary ha-icon { --mdc-icon-size:17px; }
+        .help-tip .tooltip { position:absolute; z-index:5; left:0; top:calc(100% + 7px); width:min(260px, calc(100vw - 80px)); padding:10px 12px; border:1px solid var(--divider-color); border-radius:8px; background:var(--card-background-color); color:var(--primary-text-color); box-shadow:0 4px 16px #0004; font-size:12px; font-weight:400; line-height:1.45; }
+        .help-tip[open] .tooltip { display:block; }
+        .help-dialog { max-width:460px; }
+        .help-dialog .help-links { display:grid; grid-template-columns:1fr; }
+        .help-dialog .help-button { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 12px; }
         .actions { display:flex; gap:10px; justify-content:flex-end; }
         .actions button.secondary { background:var(--secondary-background-color); color:var(--primary-text-color); }
       </style>
       <div class="wrap">
         <div class="card">
-          <h1>Frigate Recording Download</h1>
-          <p>Download a recording from a Frigate camera as an MP4. Original recording speed and audio are retained.</p>
-          <div class="help-links" aria-label="Documentation">
-            <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/user-guide.md" target="_blank" rel="noopener noreferrer">User guide</a>
-            <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/configuration.md" target="_blank" rel="noopener noreferrer">Configuration help</a>
-            <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/security.md" target="_blank" rel="noopener noreferrer">Security &amp; privacy</a>
-            <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/troubleshooting.md" target="_blank" rel="noopener noreferrer">Troubleshooting</a>
+          <div class="panel-header">
+            <div>
+              <h1>Frigate Recording Download</h1>
+              <p>Download a recording from a Frigate camera as an MP4. Original recording speed and audio are retained.</p>
+            </div>
+            <div class="header-actions" aria-label="Integration actions">
+              <button class="icon-button" id="open-help" type="button" aria-label="Open help center" title="Help and documentation"><ha-icon icon="mdi:help-circle-outline"></ha-icon></button>
+              <button class="icon-button" id="open-settings" type="button" aria-label="Open integration settings" title="Integration settings" hidden><ha-icon icon="mdi:cog-outline"></ha-icon></button>
+            </div>
           </div>
-          <label for="camera">Camera</label>
+          <div class="field-label">
+            <label for="camera">Camera</label>
+            <details class="help-tip"><summary aria-label="Camera help" title="Camera help"><ha-icon icon="mdi:information-outline"></ha-icon></summary><span class="tooltip" role="tooltip">Choose the Frigate camera whose recordings you want to browse and download.</span></details>
+          </div>
           <select id="camera"><option>Loading cameras…</option></select>
-          <label>Recording date</label>
+          <div class="field-label">
+            <label>Recording date</label>
+            <details class="help-tip"><summary aria-label="Recording date help" title="Recording date help"><ha-icon icon="mdi:information-outline"></ha-icon></summary><span class="tooltip" role="tooltip">Dates with available recordings are highlighted. Select a date to browse its footage.</span></details>
+          </div>
           <div class="calendar">
             <div class="calendar-head">
               <button id="month-prev" type="button" aria-label="Previous month">‹</button>
@@ -74,16 +99,22 @@ class FrigateRecordingDownloader extends HTMLElement {
               <button id="month-next" type="button" aria-label="Next month">›</button>
             </div>
             <div class="calendar-shortcuts">
-              <button id="calendar-today" type="button">Today</button>
-              <button id="calendar-latest" type="button">Latest recording</button>
+              <button id="calendar-today" type="button" title="Show today's recordings">Today</button>
+              <button id="calendar-latest" type="button" title="Jump to the most recent date with recordings">Latest recording</button>
             </div>
             <div class="calendar-grid" id="calendar-grid" aria-label="Recording dates"></div>
             <p class="calendar-note" id="calendar-note">Loading recording dates…</p>
           </div>
-          <label for="start-time">Start time</label>
+          <div class="field-label">
+            <label for="start-time">Start time</label>
+            <details class="help-tip"><summary aria-label="Start time help" title="Start time help"><ha-icon icon="mdi:information-outline"></ha-icon></summary><span class="tooltip" role="tooltip">Choose the local time at which the downloaded recording should begin.</span></details>
+          </div>
           <input id="start-time" type="time" value="00:00" step="60">
           <input id="start" type="datetime-local" step="60" hidden>
-          <label for="duration">Duration</label>
+          <div class="field-label">
+            <label for="duration">Duration</label>
+            <details class="help-tip"><summary aria-label="Duration help" title="Duration help"><ha-icon icon="mdi:information-outline"></ha-icon></summary><span class="tooltip" role="tooltip">Choose how much footage to include. Custom duration can be used for a specific number of minutes.</span></details>
+          </div>
           <select id="duration">
             <option value="5">5 minutes</option>
             <option value="10">10 minutes</option>
@@ -103,6 +134,21 @@ class FrigateRecordingDownloader extends HTMLElement {
           <div class="status info" id="status" role="status" aria-live="polite" hidden><ha-icon></ha-icon><span></span></div>
         </div>
       </div>
+      <dialog id="help-center" class="help-dialog" aria-labelledby="help-title">
+        <div class="dialog-head">
+          <h2 id="help-title">Frigate Recording Downloader Help</h2>
+          <button class="dialog-close" id="close-help" type="button" aria-label="Close help center" title="Close">×</button>
+        </div>
+        <p>Find instructions and answers without leaving Home Assistant settings.</p>
+        <div class="help-links" aria-label="Help topics">
+          <a class="help-button" href="https://tulkaslord.github.io/frigate-recording-downloader/" target="_blank" rel="noopener noreferrer">Documentation home <span aria-hidden="true">↗</span></a>
+          <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/user-guide.md" target="_blank" rel="noopener noreferrer">Getting started and downloads <span aria-hidden="true">↗</span></a>
+          <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/configuration.md" target="_blank" rel="noopener noreferrer">Configuration and Frigate connections <span aria-hidden="true">↗</span></a>
+          <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/security.md" target="_blank" rel="noopener noreferrer">Authentication, security and privacy <span aria-hidden="true">↗</span></a>
+          <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/troubleshooting.md" target="_blank" rel="noopener noreferrer">Troubleshooting and common errors <span aria-hidden="true">↗</span></a>
+          <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/issues" target="_blank" rel="noopener noreferrer">Report a problem or request a feature <span aria-hidden="true">↗</span></a>
+        </div>
+      </dialog>
       <dialog id="credentials">
         <form id="credential-form">
           <div class="dialog-head">
@@ -126,6 +172,15 @@ class FrigateRecordingDownloader extends HTMLElement {
         </form>
       </dialog>`;
 
+    this.querySelector("#open-help").addEventListener("click", () => this.querySelector("#help-center").showModal());
+    this.querySelector("#close-help").addEventListener("click", () => this.querySelector("#help-center").close());
+    const settingsButton = this.querySelector("#open-settings");
+    if (this._hass?.user?.is_admin) {
+      settingsButton.hidden = false;
+      settingsButton.addEventListener("click", () => {
+        this._hass.navigate("/config/integrations/integration/frigate_recording_downloader");
+      });
+    }
     const start = this.querySelector("#start");
     const duration = this.querySelector("#duration");
     const customDuration = this.querySelector("#custom-duration");
