@@ -21,6 +21,11 @@ available_recording_seconds = recording_helpers.available_recording_seconds
 export_download_url = recording_helpers.export_download_url
 export_job_state = recording_helpers.export_job_state
 download_bytes_match = recording_helpers.download_bytes_match
+export_creation_url = recording_helpers.export_creation_url
+export_job_url = recording_helpers.export_job_url
+export_record_url = recording_helpers.export_record_url
+export_cleanup_url = recording_helpers.export_cleanup_url
+legacy_export_cleanup_url = recording_helpers.legacy_export_cleanup_url
 
 
 @pytest.mark.parametrize(
@@ -176,3 +181,26 @@ def test_three_hour_request_reports_discontinuous_recording_coverage():
 
     assert available_seconds == 5520
     assert interval_count == 2
+
+
+
+def test_long_recording_uses_frigate_export_api_endpoints():
+    # Keep the background export workflow distinct from the old direct clip URL.
+    assert export_creation_url(
+        "https://frigate.example/", "front door", 1000, 11800
+    ) == "https://frigate.example/api/export/front%20door/start/1000/end/11800"
+    assert export_job_url(
+        "https://frigate.example/", "export-123"
+    ) == "https://frigate.example/api/jobs/export/export-123"
+    assert export_record_url(
+        "https://frigate.example/", "export-123"
+    ) == "https://frigate.example/api/exports/export-123"
+
+
+def test_export_cleanup_supports_current_and_legacy_endpoints():
+    assert export_cleanup_url(
+        "https://frigate.example/"
+    ) == "https://frigate.example/api/exports/delete"
+    assert legacy_export_cleanup_url(
+        "https://frigate.example/", "export-123"
+    ) == "https://frigate.example/api/export/export-123"
