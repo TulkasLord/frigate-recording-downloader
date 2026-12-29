@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import math
+from pathlib import PurePosixPath
+from urllib.parse import quote
 
 
 def available_recording_seconds(recordings, start_ts, end_ts):
@@ -53,3 +55,19 @@ def available_recording_seconds(recordings, start_ts, end_ts):
 
     available_seconds = sum(end - start for start, end in merged)
     return min(end_ts - start_ts, int(round(available_seconds))), len(merged)
+
+
+def export_download_url(auth_url, video_path):
+    """Build a safe Frigate static URL for an exported MP4 file."""
+    if not isinstance(video_path, str):
+        raise ValueError("Frigate did not return an export video path.")
+
+    path = PurePosixPath(video_path)
+    if path.parent != PurePosixPath("/media/frigate/exports"):
+        raise ValueError("Frigate returned an export path outside its exports directory.")
+
+    filename = path.name
+    if not filename.endswith(".mp4") or filename in {"", ".", ".."}:
+        raise ValueError("Frigate returned an invalid MP4 filename.")
+
+    return f"{auth_url.rstrip('/')}/exports/{quote(filename, safe='')}"
