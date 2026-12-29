@@ -1,0 +1,63 @@
+name: Release version check
+
+on:
+  push:
+    tags:
+      - "v*"
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-manifest-version:
+    name: Verify release tag matches integration manifest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Compare release tag with manifest version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          from pathlib import Path
+
+          manifest_path = Path(
+              "custom_components/frigate_recording_downloader/manifest.json"
+          )
+
+          try:
+              manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          except (OSError, json.JSONDecodeError) as err:
+              print(f"::error::Cannot read a valid integration manifest: {err}")
+              sys.exit(1)
+
+          manifest_version = manifest.get("version")
+          release_tag = os.environ["RELEASE_TAG"]
+          tag_version = release_tag.removeprefix("v")
+
+          if not manifest_version:
+              print("::error::The integration manifest is missing its version.")
+              sys.exit(1)
+
+          if manifest_version != tag_version:
+              print(
+                  "::error::Release version mismatch! "
+                  f"Git tag is '{release_tag}', but manifest.json contains "
+                  f"'{manifest_version}'. Update "
+                  "custom_components/frigate_recording_downloader/manifest.json "
+                  "before publishing this release."
+              )
+              sys.exit(1)
+
+          print(
+              f"Release version check passed: tag '{release_tag}' matches "
+              f"manifest version '{manifest_version}'."
+          )
+          PY
