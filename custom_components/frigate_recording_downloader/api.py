@@ -633,7 +633,7 @@ class ExportStatusView(HomeAssistantView):
                         )
                     exported = await export_response.json()
 
-                if exported.get("in_progress"):
+                if not export_cleanup_ready(exported):
                     return self.json(
                         {
                             "status": "running",
@@ -745,7 +745,7 @@ class StreamDownloadView(HomeAssistantView):
                             )
                         exported = await export_response.json()
 
-                    if exported.get("in_progress"):
+                    if not export_cleanup_ready(exported):
                         return error_response(409, "The Frigate export is not finished yet.")
 
                     download_url = export_download_url(auth_url, exported.get("video_path"))
