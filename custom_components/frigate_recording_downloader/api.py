@@ -573,7 +573,6 @@ class StreamDownloadView(HomeAssistantView):
 
         _, auth_url, verify_ssl = get_frigate_settings(hass)
         headers = {"Cookie": f"frigate_token={frigate_token}"}
-        encoded_id = quote(export_id, safe="")
         filename = f"{camera_name}_{datetime.fromtimestamp(start_ts).strftime('%Y%m%d_%H%M')}.mp4"
         response_prepared = False
         export_ready = False
