@@ -9,7 +9,14 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
-from .api import CamerasView, DownloadTicketView, RecordingDatesView, StreamDownloadView
+from .api import (
+    CamerasView,
+    CancelExportView,
+    DownloadTicketView,
+    ExportStatusView,
+    RecordingDatesView,
+    StreamDownloadView,
+)
 from .const import get_allow_non_admin_users, get_sidebar_title
 
 DOMAIN = "frigate_recording_downloader"
@@ -33,6 +40,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.http.register_view(CamerasView())
         hass.http.register_view(RecordingDatesView())
         hass.http.register_view(DownloadTicketView())
+        hass.http.register_view(CancelExportView())
+        hass.http.register_view(ExportStatusView())
         hass.http.register_view(StreamDownloadView())
 
     state = hass.data[DOMAIN]
@@ -56,7 +65,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             frontend_url_path=PANEL_PATH,
             sidebar_title=get_sidebar_title(entry),
             sidebar_icon="mdi:archive-arrow-down-outline",
-            module_url=f"{STATIC_PATH}/frigate-downloader.js",
+            module_url=f"{STATIC_PATH}/frigate-downloader.js?v=20261229-4",
             embed_iframe=False,
             require_admin=not get_allow_non_admin_users(entry),
             config={},

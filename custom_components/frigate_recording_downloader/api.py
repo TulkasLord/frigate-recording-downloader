@@ -1,6 +1,7 @@
 """Authenticated Frigate proxy with short-lived signed download URLs."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import re
@@ -15,17 +16,193 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
 from .const import get_frigate_settings, is_user_allowed
-from .recording import available_recording_seconds
+from .recording import (
+    available_recording_seconds,
+    download_bytes_match,
+    export_cleanup_ready,
+    export_cleanup_url,
+    export_creation_url,
+    export_download_url,
+    export_job_state,
+    export_job_url,
+    export_record_url,
+    legacy_export_cleanup_url,
+    stale_downloader_export_id,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
-DOWNLOAD_URL_TTL_SECONDS = 300
+DOWNLOAD_URL_TTL_SECONDS = 6 * 60 * 60
 DOWNLOAD_COOKIE_NAME = "frigate_recording_downloader_auth"
-DOWNLOAD_COOKIE_PATH = "/api/frigate_recording_downloader/download"
+DOWNLOAD_COOKIE_SCOPE = "/api/frigate_recording_downloader/"
+DOWNLOAD_COOKIE_PATH = f"{DOWNLOAD_COOKIE_SCOPE}download"
+DOWNLOAD_STATUS_PATH = f"{DOWNLOAD_COOKIE_SCOPE}status"
+DOWNLOAD_CANCEL_PATH = f"{DOWNLOAD_COOKIE_SCOPE}cancel"
 MIN_CLIP_SECONDS = 60
 MAX_CLIP_SECONDS = 24 * 60 * 60
 CAMERA_RE = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
 
+
+async def _delete_frigate_export(session, auth_url, export_id, headers, verify_ssl):
+    """Delete one integration-created export using the supported Frigate API."""
+    async with session.post(
+        export_cleanup_url(auth_url),
+        json={"ids": [export_id]},
+        headers=headers,
+        ssl=verify_ssl,
+        timeout=ClientTimeout(total=20),
+    ) as response:
+        status = response.status
+
+    if status in (404, 405):
+        async with session.delete(
+            legacy_export_cleanup_url(auth_url, export_id),
+            headers=headers,
+            ssl=verify_ssl,
+            timeout=ClientTimeout(total=20),
+        ) as response:
+            status = response.status
+    return status
+
+
+
+async def _cleanup_stale_downloader_exports(session, auth_url, headers, verify_ssl):
+    """Remove only completed downloader exports older than 24 hours."""
+    try:
+        async with session.get(
+            f"{auth_url.rstrip('/')}/api/exports",
+            headers=headers,
+            ssl=verify_ssl,
+            timeout=ClientTimeout(total=20),
+        ) as response:
+            if response.status != 200:
+                _LOGGER.warning(
+                    "Could not check old Frigate exports for cleanup: HTTP %s.",
+                    response.status,
+                )
+                return
+            exports = await response.json()
+
+        if not isinstance(exports, list):
+            _LOGGER.warning("Frigate returned an invalid export list; skipping old-export cleanup.")
+            return
+
+        now = time.time()
+        for exported in exports:
+            export_id = stale_downloader_export_id(exported, now)
+            if export_id is None:
+                continue
+            try:
+                status = await _delete_frigate_export(
+                    session, auth_url, export_id, headers, verify_ssl
+                )
+                if status in (200, 204, 404):
+                    _LOGGER.info("Removed stale Frigate downloader export %s.", export_id)
+                else:
+                    _LOGGER.warning(
+                        "Could not remove stale Frigate downloader export %s: HTTP %s.",
+                        export_id,
+                        status,
+                    )
+            except (ClientError, TimeoutError):
+                _LOGGER.warning(
+                    "Could not remove stale Frigate downloader export %s.",
+                    export_id,
+                    exc_info=True,
+                )
+    except (ClientError, TimeoutError, ValueError):
+        _LOGGER.warning("Could not inspect old Frigate exports for cleanup.", exc_info=True)
+
+
+async def _cleanup_abandoned_export(export_id, auth_url, verify_ssl, frigate_token):
+    """Wait for an abandoned export to finish, then remove only that export."""
+    headers = {"Cookie": f"frigate_token={frigate_token}"}
+    deadline = time.monotonic() + DOWNLOAD_URL_TTL_SECONDS
+
+    try:
+        async with ClientSession(cookie_jar=DummyCookieJar()) as session:
+            while time.monotonic() < deadline:
+                try:
+                    async with session.get(
+                        export_record_url(auth_url, export_id),
+                        headers=headers,
+                        ssl=verify_ssl,
+                        timeout=ClientTimeout(total=20),
+                    ) as response:
+                        if response.status == 404:
+                            # The export may not be visible immediately after creation,
+                            # or it may already have been removed.
+                            await asyncio.sleep(15)
+                            continue
+                        if response.status in (401, 403):
+                            _LOGGER.warning(
+                                "Cannot clean up abandoned Frigate export %s: "
+                                "the Frigate account lacks permission (HTTP %s).",
+                                export_id,
+                                response.status,
+                            )
+                            return
+                        if response.status != 200:
+                            _LOGGER.warning(
+                                "Cannot inspect abandoned Frigate export %s: HTTP %s.",
+                                export_id,
+                                response.status,
+                            )
+                            await asyncio.sleep(30)
+                            continue
+                        exported = await response.json()
+
+                    if export_cleanup_ready(exported):
+                        status = await _delete_frigate_export(
+                            session, auth_url, export_id, headers, verify_ssl
+                        )
+                        if status in (200, 204, 404):
+                            _LOGGER.info(
+                                "Removed abandoned Frigate export %s.", export_id
+                            )
+                        else:
+                            _LOGGER.warning(
+                                "Could not remove abandoned Frigate export %s: "
+                                "Frigate returned HTTP %s. Delete it from Frigate's Exports page.",
+                                export_id,
+                                status,
+                            )
+                        return
+                except (ClientError, TimeoutError, ValueError):
+                    _LOGGER.warning(
+                        "Temporary error while cleaning up abandoned Frigate export %s; will retry.",
+                        export_id,
+                        exc_info=True,
+                    )
+                await asyncio.sleep(15)
+
+        _LOGGER.warning(
+            "Abandoned Frigate export %s was not cleaned up before the cleanup timeout. "
+            "Check Frigate's Exports page.",
+            export_id,
+        )
+    except asyncio.CancelledError:
+        raise
+
+
+def _schedule_export_cleanup(hass, export_id, auth_url, verify_ssl, frigate_token):
+    """Start at most one in-memory cleanup task for an abandoned export."""
+    tasks = hass.data.setdefault("frigate_recording_downloader_cleanup_tasks", {})
+    existing = tasks.get(export_id)
+    if existing is not None and not existing.done():
+        return
+
+    task = hass.async_create_task(
+        _cleanup_abandoned_export(
+            export_id, auth_url, verify_ssl, frigate_token
+        )
+    )
+    tasks[export_id] = task
+    task.add_done_callback(
+        lambda completed: tasks.pop(export_id, None)
+        if tasks.get(export_id) is completed
+        else None
+    )
 
 
 class CamerasView(HomeAssistantView):
@@ -336,19 +513,79 @@ class DownloadTicketView(HomeAssistantView):
                 status_code=404,
             )
 
-        # Put only non-secret recording parameters in the signed URL. The
-        # Frigate session token is delivered as a short-lived HttpOnly cookie,
-        # never in a URL or JavaScript-readable response body.
+        try:
+            async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
+                # Sweep old temporary exports before creating another one. The
+                # helper only targets this integration's completed exports.
+                await _cleanup_stale_downloader_exports(
+                    frigate_session,
+                    auth_url,
+                    {"Cookie": f"frigate_token={frigate_token}"},
+                    verify_ssl,
+                )
+                async with frigate_session.post(
+                    export_creation_url(auth_url, camera, start_ts, end_ts),
+                    json={"source": "recordings"},
+                    headers={"Cookie": f"frigate_token={frigate_token}"},
+                    ssl=verify_ssl,
+                    timeout=ClientTimeout(total=30),
+                ) as export_response:
+                    export_data = await export_response.json()
+                    if export_response.status not in (200, 202):
+                        _LOGGER.warning(
+                            "Frigate export creation returned HTTP %s for camera %s: %s",
+                            export_response.status,
+                            camera,
+                            export_data.get("message", "no details"),
+                        )
+                        return self.json(
+                            {
+                                "error": export_data.get("message")
+                                or f"Frigate could not start the export (HTTP {export_response.status})."
+                            },
+                            status_code=502,
+                        )
+                    export_id = export_data.get("export_id")
+                    if export_data.get("success") is not True or not isinstance(export_id, str):
+                        return self.json(
+                            {
+                                "error": export_data.get("message")
+                                or "Frigate did not return a valid export ID."
+                            },
+                            status_code=502,
+                        )
+        except (ClientError, TimeoutError, ValueError):
+            _LOGGER.exception("Unable to start Frigate export for camera %s", camera)
+            return self.json(
+                {"error": "Could not start the Frigate MP4 export. Check the Frigate connection and logs."},
+                status_code=502,
+            )
+
+        # The export ID is non-secret, but both endpoints are signed and require
+        # the short-lived HttpOnly Frigate cookie set below.
+        export_query = urlencode({"export_id": export_id})
+        status_path = async_sign_path(
+            hass,
+            f"{DOWNLOAD_STATUS_PATH}?{export_query}",
+            timedelta(seconds=DOWNLOAD_URL_TTL_SECONDS),
+        )
         download_query = urlencode(
-            {"camera": camera, "start": start_ts, "end": end_ts}
+            {"export_id": export_id, "camera": camera, "start": start_ts}
         )
         download_path = async_sign_path(
             hass,
             f"{DOWNLOAD_COOKIE_PATH}?{download_query}",
             timedelta(seconds=DOWNLOAD_URL_TTL_SECONDS),
         )
+        cancel_path = async_sign_path(
+            hass,
+            f"{DOWNLOAD_CANCEL_PATH}?{export_query}",
+            timedelta(seconds=DOWNLOAD_URL_TTL_SECONDS),
+        )
         response = self.json(
             {
+                "status_path": status_path,
+                "cancel_path": cancel_path,
                 "download_path": download_path,
                 "expires_in": DOWNLOAD_URL_TTL_SECONDS,
                 "requested_seconds": duration_seconds,
@@ -363,13 +600,150 @@ class DownloadTicketView(HomeAssistantView):
             httponly=True,
             secure=request.secure,
             samesite="Strict",
-            path=DOWNLOAD_COOKIE_PATH,
+            path=DOWNLOAD_COOKIE_SCOPE,
         )
         return response
 
 
+class ExportStatusView(HomeAssistantView):
+    """Report Frigate export progress without holding the browser download open."""
+
+    url = DOWNLOAD_STATUS_PATH
+    name = "api:frigate_recording_downloader:export_status"
+    requires_auth = True
+
+    async def get(self, request):
+        hass = request.app["hass"]
+        if not is_user_allowed(hass, request["hass_user"]):
+            return self.json({"error": "Administrator access required."}, status_code=403)
+
+        export_id = request.query.get("export_id", "")
+        frigate_token = request.cookies.get(DOWNLOAD_COOKIE_NAME)
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,160}", export_id) or not frigate_token:
+            return self.json({"error": "Invalid or expired export request."}, status_code=400)
+
+        _, auth_url, verify_ssl = get_frigate_settings(hass)
+        headers = {"Cookie": f"frigate_token={frigate_token}"}
+
+        try:
+            async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
+                job = None
+                async with frigate_session.get(
+                    export_job_url(auth_url, export_id),
+                    headers=headers,
+                    ssl=verify_ssl,
+                    timeout=ClientTimeout(total=20),
+                ) as job_response:
+                    if job_response.status == 200:
+                        job = await job_response.json()
+                    elif job_response.status not in (404, 405):
+                        _LOGGER.warning(
+                            "Frigate export job lookup returned HTTP %s for export %s",
+                            job_response.status,
+                            export_id,
+                        )
+                        return self.json(
+                            {"error": f"Frigate export status lookup failed (HTTP {job_response.status})."},
+                            status_code=502,
+                        )
+
+                if job:
+                    job_status = str(job.get("status", "")).lower()
+                    state = export_job_state(job_status)
+                    if state == "failed":
+                        _schedule_export_cleanup(
+                            hass, export_id, auth_url, verify_ssl, frigate_token
+                        )
+                        return self.json(
+                            {
+                                "status": "failed",
+                                "error": job.get("error_message") or "Frigate could not complete this export.",
+                            }
+                        )
+                    if state != "ready":
+                        return self.json(
+                            {
+                                "status": "running",
+                                "current_step": job.get("current_step") or job_status or "preparing",
+                                "progress_percent": job.get("progress_percent"),
+                            }
+                        )
+
+                # The jobs endpoint was added after the export API. This
+                # persistent export record is also the compatibility path for
+                # older Frigate releases without /api/jobs/export/{id}.
+                async with frigate_session.get(
+                    export_record_url(auth_url, export_id),
+                    headers=headers,
+                    ssl=verify_ssl,
+                    timeout=ClientTimeout(total=20),
+                ) as export_response:
+                    if export_response.status == 404 and job:
+                        # Frigate may briefly remove the in-memory job before
+                        # the completed export row becomes visible.
+                        return self.json(
+                            {"status": "running", "current_step": "finalizing", "progress_percent": None}
+                        )
+                    if export_response.status != 200:
+                        return self.json(
+                            {"error": f"Frigate export lookup failed (HTTP {export_response.status})."},
+                            status_code=502,
+                        )
+                    exported = await export_response.json()
+
+                if not export_cleanup_ready(exported):
+                    return self.json(
+                        {
+                            "status": "running",
+                            "current_step": "preparing",
+                            "progress_percent": None,
+                        }
+                    )
+
+                try:
+                    export_download_url(auth_url, exported.get("video_path"))
+                except ValueError as err:
+                    _LOGGER.warning("Frigate returned an invalid export path for %s: %s", export_id, err)
+                    return self.json({"status": "failed", "error": "Frigate returned an invalid MP4 export path."})
+
+                return self.json({"status": "ready"})
+        except (ClientError, TimeoutError, ValueError):
+            _LOGGER.exception("Unable to retrieve Frigate export status for %s", export_id)
+            return self.json(
+                {"error": "Could not retrieve export status from Frigate. Check the Frigate connection and logs."},
+                status_code=502,
+            )
+
+
+class CancelExportView(HomeAssistantView):
+    """Schedule cleanup when the user abandons an in-progress export."""
+
+    url = DOWNLOAD_CANCEL_PATH
+    name = "api:frigate_recording_downloader:cancel_export"
+    requires_auth = True
+
+    async def post(self, request):
+        hass = request.app["hass"]
+        if not is_user_allowed(hass, request["hass_user"]):
+            return self.json({"error": "Administrator access required."}, status_code=403)
+
+        export_id = request.query.get("export_id", "")
+        frigate_token = request.cookies.get(DOWNLOAD_COOKIE_NAME)
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,160}", export_id) or not frigate_token:
+            return self.json({"error": "Invalid or expired export request."}, status_code=400)
+
+        _, auth_url, verify_ssl = get_frigate_settings(hass)
+        _schedule_export_cleanup(
+            hass, export_id, auth_url, verify_ssl, frigate_token
+        )
+        return self.json(
+            {"status": "cleanup_scheduled"},
+            status_code=202,
+        )
+
+
 class StreamDownloadView(HomeAssistantView):
-    """Stream an authenticated, signed MP4 download directly to the browser."""
+    """Stream a completed Frigate export directly to the browser."""
 
     url = DOWNLOAD_COOKIE_PATH
     name = "api:frigate_recording_downloader:download"
@@ -382,95 +756,169 @@ class StreamDownloadView(HomeAssistantView):
             response = self.json(
                 {"error": "Administrator access required."}, status_code=403
             )
-            response.del_cookie(DOWNLOAD_COOKIE_NAME, path=DOWNLOAD_COOKIE_PATH)
+            response.del_cookie(DOWNLOAD_COOKIE_NAME, path=DOWNLOAD_COOKIE_SCOPE)
             return response
 
         def error_response(status, message):
             response = web.Response(status=status, text=message)
-            response.del_cookie(DOWNLOAD_COOKIE_NAME, path=DOWNLOAD_COOKIE_PATH)
+            response.del_cookie(DOWNLOAD_COOKIE_NAME, path=DOWNLOAD_COOKIE_SCOPE)
             return response
 
+        export_id = request.query.get("export_id", "")
         camera_name = request.query.get("camera", "")
         try:
             start_ts = int(request.query.get("start", ""))
-            end_ts = int(request.query.get("end", ""))
         except (TypeError, ValueError):
             return error_response(400, "Invalid download request.")
-
         frigate_token = request.cookies.get(DOWNLOAD_COOKIE_NAME)
         if (
-            not CAMERA_RE.fullmatch(camera_name)
-            or not frigate_token
+            not re.fullmatch(r"[A-Za-z0-9_.-]{1,160}", export_id)
+            or not CAMERA_RE.fullmatch(camera_name)
             or start_ts < 0
-            or end_ts <= start_ts
-            or end_ts - start_ts > MAX_CLIP_SECONDS
+            or not frigate_token
         ):
-            return error_response(400, "Invalid or expired download request.")
+            return error_response(400, "Invalid or expired export request.")
 
         _, auth_url, verify_ssl = get_frigate_settings(hass)
-        camera = quote(camera_name, safe="")
-        clip_url = (
-            f"{auth_url}/api/{camera}/start/{start_ts}/end/{end_ts}/clip.mp4"
-        )
-        filename = (
-            f"{camera_name}_{datetime.fromtimestamp(start_ts).strftime('%Y%m%d_%H%M')}.mp4"
-        )
-        frigate_cookie = f"frigate_token={frigate_token}"
-
+        headers = {"Cookie": f"frigate_token={frigate_token}"}
+        filename = f"{camera_name}_{datetime.fromtimestamp(start_ts).strftime('%Y%m%d_%H%M')}.mp4"
         response_prepared = False
+        export_ready = False
+        bytes_sent = 0
+        expected_bytes = None
+
         try:
             async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
-                async with frigate_session.get(
-                    clip_url,
-                    headers={"Cookie": frigate_cookie},
-                    ssl=verify_ssl,
-                    timeout=ClientTimeout(total=None, sock_connect=30),
-                ) as upstream:
-                    if upstream.status != 200:
-                        _LOGGER.warning(
-                            "Frigate clip request returned HTTP %s for camera %s",
-                            upstream.status,
-                            camera_name,
-                        )
-                        return error_response(
-                            502,
-                            f"Frigate could not provide this recording (HTTP {upstream.status}).",
-                        )
-                    if "video/mp4" not in upstream.headers.get("Content-Type", "").lower():
-                        return error_response(
-                            502, "Frigate did not return an MP4 file."
-                        )
+                try:
+                    async with frigate_session.get(
+                        export_record_url(auth_url, export_id),
+                        headers=headers,
+                        ssl=verify_ssl,
+                        timeout=ClientTimeout(total=20),
+                    ) as export_response:
+                        if export_response.status != 200:
+                            return error_response(
+                                502,
+                                f"Frigate could not retrieve the completed export (HTTP {export_response.status}).",
+                            )
+                        exported = await export_response.json()
 
-                    headers = {
-                        "Content-Type": "video/mp4",
-                        "Content-Disposition": f'attachment; filename="{filename}"',
-                        "Cache-Control": "no-store",
-                        "X-Content-Type-Options": "nosniff",
-                        "Referrer-Policy": "no-referrer",
-                    }
-                    if upstream.headers.get("Content-Length"):
-                        headers["Content-Length"] = upstream.headers["Content-Length"]
+                    if not export_cleanup_ready(exported):
+                        return error_response(409, "The Frigate export is not finished yet.")
 
-                    response = web.StreamResponse(status=200, headers=headers)
-                    response.del_cookie(
-                        DOWNLOAD_COOKIE_NAME, path=DOWNLOAD_COOKIE_PATH
-                    )
-                    await response.prepare(request)
-                    response_prepared = True
-                    try:
+                    download_url = export_download_url(auth_url, exported.get("video_path"))
+                    export_ready = True
+                    async with frigate_session.get(
+                        download_url,
+                        headers=headers,
+                        ssl=verify_ssl,
+                        timeout=ClientTimeout(total=None, sock_connect=30, sock_read=300),
+                    ) as upstream:
+                        if upstream.status != 200:
+                            _LOGGER.warning(
+                                "Frigate export file returned HTTP %s for export %s",
+                                upstream.status,
+                                export_id,
+                            )
+                            return error_response(
+                                502,
+                                f"Frigate could not provide the exported MP4 (HTTP {upstream.status}).",
+                            )
+
+                        content_type = upstream.headers.get("Content-Type", "").lower()
+                        if content_type and not any(
+                            accepted in content_type
+                            for accepted in ("video/mp4", "application/octet-stream")
+                        ):
+                            return error_response(502, "Frigate did not return an MP4 file.")
+
+                        expected_bytes = upstream.content_length
+                        response = web.StreamResponse(
+                            status=200,
+                            headers={
+                                "Content-Type": "video/mp4",
+                                "Content-Disposition": f'attachment; filename="{filename}"',
+                                "Cache-Control": "no-store",
+                                "X-Content-Type-Options": "nosniff",
+                                "Referrer-Policy": "no-referrer",
+                                **(
+                                    {"Content-Length": str(expected_bytes)}
+                                    if expected_bytes is not None
+                                    else {}
+                                ),
+                            },
+                        )
+                        response.del_cookie(
+                            DOWNLOAD_COOKIE_NAME, path=DOWNLOAD_COOKIE_SCOPE
+                        )
+                        await response.prepare(request)
+                        response_prepared = True
                         async for chunk in upstream.content.iter_chunked(1024 * 1024):
                             await response.write(chunk)
+                            bytes_sent += len(chunk)
+
+                        # A short upstream response must remain an incomplete
+                        # HTTP download. Do not send EOF, which could make a
+                        # truncated MP4 look like a successful transfer.
+                        if not download_bytes_match(bytes_sent, expected_bytes):
+                            raise ConnectionError(
+                                f"Frigate export ended early: received {bytes_sent} "
+                                f"of {expected_bytes} bytes."
+                            )
+
                         await response.write_eof()
-                    except (ClientError, ConnectionError, OSError):
-                        _LOGGER.exception(
-                            "MP4 stream interrupted for camera %s", camera_name
+                        _LOGGER.info(
+                            "Frigate MP4 export %s streamed successfully (%s bytes)",
+                            export_id,
+                            bytes_sent,
                         )
-                        raise
-                    return response
-        except (ClientError, TimeoutError, ConnectionError, OSError):
-            _LOGGER.exception("Frigate MP4 request failed for camera %s", camera_name)
-            if response_prepared:
-                raise
-            return error_response(
-                502, "Unable to complete the Frigate recording download."
+                        return response
+                finally:
+                    # These exports are created solely for this download. Remove
+                    # the generated file/record after the transfer when Frigate
+                    # credentials have permission to manage exports. A 403 is
+                    # non-fatal for users with camera-only Frigate permissions.
+                    if export_ready:
+                        try:
+                            cleanup_status = await _delete_frigate_export(
+                                frigate_session, auth_url, export_id, headers, verify_ssl
+                            )
+                            if cleanup_status in (200, 204, 404):
+                                _LOGGER.info(
+                                    "Cleaned up temporary Frigate export %s.", export_id
+                                )
+                            elif cleanup_status in (401, 403):
+                                _LOGGER.warning(
+                                    "Frigate export %s remains on disk: the Frigate account "
+                                    "does not have permission to delete exports (HTTP %s).",
+                                    export_id,
+                                    cleanup_status,
+                                )
+                            else:
+                                _LOGGER.warning(
+                                    "Could not clean up temporary Frigate export %s: "
+                                    "Frigate returned HTTP %s. Check Frigate's Exports page.",
+                                    export_id,
+                                    cleanup_status,
+                                )
+                        except (ClientError, TimeoutError):
+                            _LOGGER.warning(
+                                "Could not clean up temporary Frigate export %s; "
+                                "it may remain on disk.",
+                                export_id,
+                                exc_info=True,
+                            )
+        except (ClientError, TimeoutError, ConnectionError, OSError, ValueError):
+            _LOGGER.exception(
+                "Frigate MP4 export download failed for %s after sending %s bytes "
+                "(expected %s bytes)",
+                export_id,
+                bytes_sent,
+                expected_bytes if expected_bytes is not None else "unknown",
             )
+            if response_prepared:
+                # HTTP headers are already committed. Raising closes the
+                # response without a successful EOF so the browser can detect
+                # an interrupted/incomplete download.
+                raise
+            return error_response(502, "Unable to complete the Frigate recording download.")

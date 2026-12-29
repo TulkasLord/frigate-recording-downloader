@@ -70,6 +70,19 @@ class FrigateRecordingDownloader extends HTMLElement {
         .help-dialog .help-button { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 12px; }
         .actions { display:flex; gap:10px; justify-content:flex-end; }
         .actions button.secondary { background:var(--secondary-background-color); color:var(--primary-text-color); }
+        #export-progress { width:min(440px, calc(100% - 48px)); padding:24px; }
+        #export-progress[open] { position:fixed; inset: auto 24px 24px auto; margin:0; }
+        #export-progress::backdrop { background:transparent; }
+        .export-progress-notice { padding:11px 13px; border-radius:8px; background:var(--secondary-background-color); color:var(--secondary-text-color); font-size:13px; line-height:1.45; }
+        #reopen-export { position:fixed; z-index:20; right:20px; bottom:20px; margin:0; box-shadow:0 3px 12px #0004; }
+        #export-progress p { margin:12px 0; }
+        .export-elapsed { margin:0 0 12px !important; color:var(--secondary-text-color); font-size:13px; font-variant-numeric:tabular-nums; }
+        .export-progress-track { height:12px; overflow:hidden; border-radius:999px; background:var(--secondary-background-color); }
+        .export-progress-fill { width:0%; height:100%; border-radius:inherit; background:var(--primary-color); transition:width .35s ease; }
+        .export-progress-fill.indeterminate { width:35%; animation:export-progress-slide 1.4s ease-in-out infinite alternate; }
+        @keyframes export-progress-slide { from { transform:translateX(0); } to { transform:translateX(185%); } }
+        .export-progress-actions { display:flex; justify-content:flex-end; margin-top:22px; }
+        .export-progress-actions button { margin:0; background:var(--secondary-background-color); color:var(--primary-text-color); }
       </style>
       <div class="wrap">
         <div class="card">
@@ -170,6 +183,22 @@ class FrigateRecordingDownloader extends HTMLElement {
             <button id="confirm" type="submit" value="download">Authenticate &amp; download</button>
           </div>
         </form>
+      </dialog>
+      <button id="reopen-export" type="button" hidden>MP4 export in progress · Show status</button>
+      <dialog id="export-progress" aria-labelledby="export-progress-title">
+        <div class="dialog-head">
+          <h2 id="export-progress-title">Preparing your MP4</h2>
+          <button class="dialog-close" id="hide-export" type="button" aria-label="Hide progress panel" title="Hide">×</button>
+        </div>
+        <p id="export-progress-message" role="status" aria-live="polite">Connecting to Frigate…</p>
+        <p class="export-elapsed" id="export-elapsed" aria-live="off">Elapsed time: 00:00</p>
+        <div class="export-progress-track" role="progressbar" aria-label="Frigate export progress" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Preparing">
+          <div class="export-progress-fill indeterminate" id="export-progress-fill"></div>
+        </div>
+        <p class="export-progress-notice">Large recordings can take several minutes, and progress may pause while Frigate copies video. You can keep using Home Assistant. Hide this panel or press Escape to dismiss it; the download will continue in the background. Reopen it using the “MP4 export in progress” button. Cancel stops waiting for the download, but may not stop Frigate's export job.</p>
+        <div class="export-progress-actions">
+          <button id="cancel-export" type="button">Cancel</button>
+        </div>
       </dialog>`;
 
     this.querySelector("#open-help").addEventListener("click", () => this.querySelector("#help-center").showModal());
@@ -244,6 +273,15 @@ class FrigateRecordingDownloader extends HTMLElement {
     };
     this.querySelector("#cancel-credentials").addEventListener("click", closeDialog);
     this.querySelector("#close-credentials").addEventListener("click", closeDialog);
+    this.querySelector("#cancel-export").addEventListener("click", () => this._cancelExport());
+    this.querySelector("#hide-export").addEventListener("click", () => this._hideExportProgress());
+    this.querySelector("#reopen-export").addEventListener("click", () => this._showExportProgress());
+    this.querySelector("#export-progress").addEventListener("close", () => {
+      this.querySelector("#reopen-export").hidden = !this._exportActive;
+    });
+    window.addEventListener("pagehide", () => {
+      if (this._exportActive) this._notifyExportCancel();
+    });
     this._renderCalendar();
     this._updatePeriod();
     await this._loadCameras();
@@ -364,8 +402,7 @@ class FrigateRecordingDownloader extends HTMLElement {
         this._selectedDate = date;
         this._syncStartFromCalendar();
         this._renderCalendar();
-        note.textContent = "Selected date has Frigate recordings.";
-      });
+        note.textContent = "Selected date has Frigate recordings.";      });
       grid.append(button);
     }
     // Keep six fixed calendar weeks so controls below never jump.
@@ -602,6 +639,149 @@ class FrigateRecordingDownloader extends HTMLElement {
     this.querySelector("#credentials").showModal();
   }
 
+  _formatElapsedTime(totalSeconds) {
+    const seconds = Math.max(0, Math.floor(totalSeconds));
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const remainder = seconds % 60;
+    const pad = value => String(value).padStart(2, "0");
+    return hours
+      ? `${pad(hours)}:${pad(minutes)}:${pad(remainder)}`
+      : `${pad(minutes)}:${pad(remainder)}`;
+  }
+
+  _startExportTimer() {
+    this._stopExportTimer();
+    this._exportStartedAt = Date.now();
+    const update = () => {
+      const elapsed = (Date.now() - this._exportStartedAt) / 1000;
+      this.querySelector("#export-elapsed").textContent =
+        `Elapsed time: ${this._formatElapsedTime(elapsed)}`;
+    };
+    update();
+    this._exportTimer = setInterval(update, 1000);
+  }
+
+  _stopExportTimer() {
+    if (this._exportTimer) {
+      clearInterval(this._exportTimer);
+      this._exportTimer = null;
+    }
+  }
+
+  _setExportProgress(message, percent = null) {
+    const dialog = this.querySelector("#export-progress");
+    const fill = this.querySelector("#export-progress-fill");
+    const track = dialog.querySelector('[role="progressbar"]');
+    dialog.querySelector("#export-progress-message").textContent = message;
+    const known = Number.isFinite(percent) && percent >= 0 && percent <= 100;
+    fill.classList.toggle("indeterminate", !known);
+    fill.style.width = known ? `${Math.round(percent)}%` : "35%";
+    if (known) {
+      track.setAttribute("aria-valuenow", String(Math.round(percent)));
+      track.setAttribute("aria-valuetext", `${Math.round(percent)}% complete`);
+    } else {
+      track.removeAttribute("aria-valuenow");
+      track.setAttribute("aria-valuetext", "Preparing");
+    }
+  }
+
+  _showExportProgress() {
+    const dialog = this.querySelector("#export-progress");
+    if (!dialog.open && this._exportActive) dialog.show();
+    this.querySelector("#reopen-export").hidden = true;
+  }
+
+  _hideExportProgress() {
+    const dialog = this.querySelector("#export-progress");
+    if (dialog.open) dialog.close();
+    this.querySelector("#reopen-export").hidden = !this._exportActive;
+  }
+
+  _notifyExportCancel() {
+    if (!this._exportCancelPath) return;
+    const cancelPath = this._exportCancelPath;
+    this._exportCancelPath = null;
+    fetch(cancelPath, {
+      method: "POST",
+      headers: this._headers(),
+      credentials: "same-origin",
+      keepalive: true
+    }).catch(() => {});
+  }
+
+  _cancelExport() {
+    if (!this._exportAbortController) return;
+    this._notifyExportCancel();
+    this._exportActive = false;
+    this._stopExportTimer();
+    this.querySelector("#reopen-export").hidden = true;
+    this._exportCancelled = true;
+    this._exportAbortController.abort();
+    this.querySelector("#export-progress").close();
+    this._setStatus(
+      "Cleanup requested. Frigate may need to finish preparing the export before it can be deleted.",
+      "warning"
+    );
+  }
+
+  async _waitForExport(statusPath) {
+    if (!statusPath) throw new Error("Frigate did not return an export status URL.");
+
+    const deadline = Date.now() + 6 * 60 * 60 * 1000;
+    let temporaryFailures = 0;
+
+    while (Date.now() < deadline) {
+      try {
+        const response = await fetch(statusPath, { headers: this._headers(), signal: this._exportAbortController.signal });
+        const data = await this._readResponse(response);
+        if (this._exportCancelled) throw new DOMException("Export wait cancelled.", "AbortError");
+        if (!response.ok) {
+          if (response.status >= 500 && temporaryFailures < 5) {
+            temporaryFailures += 1;
+            this._setExportProgress("Frigate is temporarily unavailable. Retrying…");
+            await new Promise(resolve => setTimeout(resolve, 3000));
+            continue;
+          }
+          throw new Error(data.error || `Export status check failed (HTTP ${response.status}).`);
+        }
+        temporaryFailures = 0;
+
+        if (this._exportCancelled) throw new DOMException("Export wait cancelled.", "AbortError");
+        if (data.status === "ready") return;
+        if (data.status === "failed") {
+          throw new Error(data.error || "Frigate could not complete the MP4 export.");
+        }
+
+        const step = String(data.current_step || "preparing").replaceAll("_", " ");
+        const percent = Number(data.progress_percent);
+        const progress = Number.isFinite(percent) && percent > 0
+          ? ` · ${Math.round(percent)}%`
+          : "";
+        this._setExportProgress(`Preparing MP4 in Frigate: ${step}${progress}. Large recordings may take several minutes…`, Number.isFinite(percent) && percent >= 0 && percent <= 100 ? percent : null);
+      } catch (error) {
+        if (error.name === "AbortError" && this._exportCancelled) return;
+        if (error instanceof TypeError) {
+          if (temporaryFailures < 5) {
+            temporaryFailures += 1;
+            this._setExportProgress("Connection to Frigate was interrupted. Retrying…");
+          } else {
+            throw new Error(
+              "Could not maintain a connection to Home Assistant or Frigate after several attempts. Check your network connection and try again."
+            );
+          }
+        } else {
+          throw error;
+        }
+      }
+
+      if (this._exportCancelled) return;
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+
+    throw new Error("Frigate is still preparing this export after six hours. Check Frigate's Exports page and logs.");
+  }
+
   async _createTicket() {
     const dialog = this.querySelector("#credentials");
     const button = this.querySelector("#confirm");
@@ -639,21 +819,73 @@ class FrigateRecordingDownloader extends HTMLElement {
       this._setAuthStatus("", "info");
       dialog.close();
 
-      if (data.available_seconds < data.requested_seconds) {
-        this._setStatus(`Only ${this._formatDuration(data.available_seconds)} of recordings are available in the requested ${this._formatDuration(data.requested_seconds)} period. Downloading the available footage.`, "warning");
+      const requestedSeconds = Number(data.requested_seconds);
+      const availableSeconds = Number(data.available_seconds);
+      // Frigate's coverage calculation can differ slightly because of segment boundaries.
+      // Ignore differences of one minute or less to avoid false partial-recording warnings.
+      const partialFootage = Number.isFinite(requestedSeconds) &&
+        Number.isFinite(availableSeconds) &&
+        requestedSeconds - availableSeconds > 60;
+      const requestedDuration = this._formatDuration(data.requested_seconds);
+      const availableDuration = this._formatDuration(data.available_seconds);
+      if (partialFootage) {
+        this._setStatus(
+          `RECORDING MAY BE INCOMPLETE: You requested ${requestedDuration}. Frigate found about ${availableDuration} of recorded footage in that time range. The MP4 may be shorter than ${requestedDuration} and may contain gaps.`,
+          "warning"
+        );
       } else {
-        this._setStatus("All requested recording time is available. Starting MP4 download…", "success");
+        this._setStatus(
+          `Frigate reports recording coverage for the full requested ${requestedDuration}. The exported MP4 duration will be confirmed by the resulting file.`,
+          "info"
+        );
       }
 
-      // The ticket response sets a short-lived HttpOnly Frigate session
-      // cookie. The signed GET URL contains only non-secret recording details.
-      // A normal navigation lets the browser stream the MP4 directly to disk.
+      // Frigate prepares longer recordings as background exports. Show a
+      // modeless, cancellable panel so Home Assistant remains usable.
+      this._exportCancelled = false;
+      this._exportCancelPath = data.cancel_path;
+      this._exportActive = true;
+      this._startExportTimer();
+      this._exportAbortController = new AbortController();
+      const progressDialog = this.querySelector("#export-progress");
+      this._setExportProgress("Connecting to Frigate…");
+      progressDialog.show();
+      await this._waitForExport(data.status_path);
+      if (this._exportCancelled) return;
+      this._exportActive = false;
+      this._exportCancelPath = null;
+      this._stopExportTimer();
+      this.querySelector("#reopen-export").hidden = true;
+      progressDialog.close();
+      if (partialFootage) {
+        this._setStatus(
+          `Frigate finished preparing the MP4. Your browser download has been requested. Frigate found about ${availableDuration} for the requested ${requestedDuration}, so the file may be shorter or contain gaps. Check your browser's Downloads to confirm the transfer completed.`,
+          "warning"
+        );
+      } else {
+        this._setStatus(
+          `Frigate finished preparing the MP4. Your browser download has been requested for the requested ${requestedDuration}. Check your browser's Downloads to confirm the transfer completed; Home Assistant cannot detect when the browser finishes saving the file.`,
+          "success"
+        );
+      }
       window.location.assign(data.download_path);
     } catch (error) {
       passwordInput.value = "";
-      this._setStatus(error.message, "error");
-      this._setAuthStatus(error.message, "error");
+      if (!(this._exportCancelled && error.name === "AbortError")) {
+        const message = error instanceof TypeError
+          ? "Could not connect to Home Assistant or Frigate. Check your network connection and try again."
+          : error.message;
+        if (this._exportActive) this._notifyExportCancel();
+        this._exportActive = false;
+        this._stopExportTimer();
+        this.querySelector("#reopen-export").hidden = true;
+        this.querySelector("#export-progress").close();
+        this._setStatus(message, "error");
+        this._setAuthStatus(message, "error");
+      }
     } finally {
+      this._exportAbortController = null;
+      this._exportCancelPath = null;
       button.disabled = false;
       button.textContent = "Authenticate & download";
     }
