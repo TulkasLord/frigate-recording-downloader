@@ -64,7 +64,7 @@ async def _delete_frigate_export(session, auth_url, export_id, headers, verify_s
     return status
 
 
-async def _cleanup_abandoned_export(hass, export_id, auth_url, verify_ssl, frigate_token):
+async def _cleanup_abandoned_export(export_id, auth_url, verify_ssl, frigate_token):
     """Wait for an abandoned export to finish, then remove only that export."""
     headers = {"Cookie": f"frigate_token={frigate_token}"}
     deadline = time.monotonic() + DOWNLOAD_URL_TTL_SECONDS
@@ -144,7 +144,7 @@ def _schedule_export_cleanup(hass, export_id, auth_url, verify_ssl, frigate_toke
 
     task = hass.async_create_task(
         _cleanup_abandoned_export(
-            hass, export_id, auth_url, verify_ssl, frigate_token
+            export_id, auth_url, verify_ssl, frigate_token
         )
     )
     tasks[export_id] = task
@@ -463,7 +463,6 @@ class DownloadTicketView(HomeAssistantView):
                 status_code=404,
             )
 
-        camera_path = quote(camera, safe="")
         try:
             async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
                 async with frigate_session.post(
