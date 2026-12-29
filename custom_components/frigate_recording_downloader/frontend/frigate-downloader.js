@@ -149,6 +149,21 @@ class FrigateRecordingDownloader extends HTMLElement {
           <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/issues" target="_blank" rel="noopener noreferrer">Report a problem or request a feature <span aria-hidden="true">↗</span></a>
         </div>
       </dialog>
+      <dialog id="integration-settings" aria-labelledby="settings-title">
+        <form id="integration-settings-form">
+          <div class="dialog-head">
+            <h2 id="settings-title">Integration settings</h2>
+            <button class="dialog-close" id="close-settings" type="button" aria-label="Close settings" title="Close">×</button>
+          </div>
+          <p id="settings-description">Update the Frigate connection and access settings.</p>
+          <div id="settings-fields"></div>
+          <div class="status error" id="settings-status" role="alert" aria-live="polite" hidden><ha-icon></ha-icon><span></span></div>
+          <div class="actions">
+            <button class="secondary" id="cancel-settings" type="button">Cancel</button>
+            <button id="save-settings" type="submit">Save settings</button>
+          </div>
+        </form>
+      </dialog>
       <dialog id="credentials">
         <form id="credential-form">
           <div class="dialog-head">
@@ -177,36 +192,14 @@ class FrigateRecordingDownloader extends HTMLElement {
     const settingsButton = this.querySelector("#open-settings");
     if (this._hass?.user?.is_admin) {
       settingsButton.hidden = false;
-      settingsButton.addEventListener("click", async () => {
-        settingsButton.disabled = true;
-        try {
-          const entries = await this._hass.callApi(
-            "GET",
-            "config/config_entries/entry?domain=frigate_recording_downloader"
-          );
-          const entry = entries.find(
-            (configEntry) => configEntry.domain === "frigate_recording_downloader"
-          );
-          if (!entry) {
-            throw new Error("The Frigate Recording Downloader config entry was not found.");
-          }
-          // The Home Assistant hass object does not expose a navigate() method.
-          // Use the internal URL directly; Home Assistant restores the current session
-          // and opens the selected integration entry after the page loads.
-          window.location.assign(
-            `/config/integrations/integration/frigate_recording_downloader#config_entry=${encodeURIComponent(entry.entry_id)}`
-          );
-        } catch (error) {
-          console.error("Could not open Frigate Recording Downloader settings:", error);
-          this._setStatus(
-            "Could not open integration settings. Open Settings > Devices & services > Integrations and select Frigate Recording Downloader.",
-            "error"
-          );
-        } finally {
-          settingsButton.disabled = false;
-        }
-      });
+      settingsButton.addEventListener("click", () => this._openIntegrationSettings(settingsButton));
     }
+    this.querySelector("#close-settings").addEventListener("click", () => this._closeIntegrationSettings());
+    this.querySelector("#cancel-settings").addEventListener("click", () => this._closeIntegrationSettings());
+    this.querySelector("#integration-settings-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      this._submitIntegrationSettings();
+    });
     const start = this.querySelector("#start");
     const duration = this.querySelector("#duration");
     const customDuration = this.querySelector("#custom-duration");
@@ -261,6 +254,163 @@ class FrigateRecordingDownloader extends HTMLElement {
     this._renderCalendar();
     this._updatePeriod();
     await this._loadCameras();
+  }
+
+  async _openIntegrationSettings(button) {
+    button.disabled = true;
+    this._settingsFlowId = null;
+    this._settingsFields = [];
+    this._settingsDialog = this.querySelector("#integration-settings");
+    this._setSettingsStatus("");
+    try {
+      const entries = await this._hass.callApi(
+        "GET",
+        "config/config_entries/entry?domain=frigate_recording_downloader"
+      );
+      const entry = entries.find(
+        (configEntry) => configEntry.domain === "frigate_recording_downloader"
+      );
+      if (!entry) {
+        throw new Error("The Frigate Recording Downloader config entry was not found.");
+      }
+      const step = await this._hass.callApi(
+        "POST",
+        "config/config_entries/options/flow",
+        { handler: entry.entry_id }
+      );
+      this._settingsFlowId = step.flow_id;
+      this._renderIntegrationSettingsStep(step);
+      this._settingsDialog.showModal();
+    } catch (error) {
+      console.error("Could not open Frigate Recording Downloader settings:", error);
+      this._setStatus(
+        error.message || "Could not open integration settings. Check the Home Assistant logs.",
+        "error"
+      );
+      if (this._settingsFlowId) {
+        this._hass.callApi("DELETE", `config/config_entries/options/flow/${this._settingsFlowId}`).catch(() => {});
+        this._settingsFlowId = null;
+      }
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  _renderIntegrationSettingsStep(step) {
+    if (step.type !== "form" || !Array.isArray(step.data_schema)) {
+      throw new Error("Home Assistant returned an unsupported integration settings form.");
+    }
+    this._settingsFields = step.data_schema;
+    const title = this.querySelector("#settings-title");
+    const description = this.querySelector("#settings-description");
+    title.textContent = step.title || "Integration settings";
+    description.textContent = step.description || "Update the Frigate connection and access settings.";
+    const container = this.querySelector("#settings-fields");
+    container.replaceChildren();
+    const currentErrors = step.errors || {};
+    for (const field of step.data_schema) {
+      const wrapper = document.createElement("div");
+      const label = document.createElement("label");
+      label.htmlFor = `setting-${field.name}`;
+      label.textContent = field.name.replaceAll("_", " ").replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+      wrapper.append(label);
+      const isBoolean = field.type === "boolean" || Boolean(field.selector?.boolean);
+      let control;
+      if (isBoolean) {
+        control = document.createElement("input");
+        control.type = "checkbox";
+        control.checked = Boolean(field.default);
+        control.style.width = "auto";
+        control.style.margin = "8px 0 14px";
+      } else {
+        control = document.createElement("input");
+        control.type = "text";
+        control.value = field.default == null ? "" : String(field.default);
+        control.autocomplete = "off";
+      }
+      control.id = `setting-${field.name}`;
+      control.name = field.name;
+      control.dataset.settingType = isBoolean ? "boolean" : "string";
+      control.required = Boolean(field.required) && !isBoolean;
+      wrapper.append(control);
+      const error = currentErrors[field.name];
+      if (error) {
+        const errorText = document.createElement("p");
+        errorText.className = "muted";
+        errorText.style.color = "var(--error-color)";
+        errorText.textContent = this._settingsErrorText(error);
+        wrapper.append(errorText);
+      }
+      container.append(wrapper);
+    }
+    this._setSettingsStatus("");
+  }
+
+  _settingsErrorText(code) {
+    const messages = {
+      invalid_url: "Enter a valid HTTP or HTTPS base URL without a path.",
+      cannot_connect: "Could not connect. Check the address, port, and network access.",
+      invalid_response: "The internal endpoint did not return a valid Frigate camera configuration.",
+      certificate_error: "HTTPS certificate verification failed. Check the certificate or disable verification for a trusted self-signed endpoint.",
+      tls_error: "The HTTPS/TLS connection failed. Check the endpoint's TLS configuration."
+    };
+    return messages[code] || String(code).replaceAll("_", " ");
+  }
+
+  _setSettingsStatus(message, type = "error") {
+    this._setMessage("#settings-status", message, type);
+  }
+
+  async _submitIntegrationSettings() {
+    const button = this.querySelector("#save-settings");
+    if (!this._settingsFlowId || !this._settingsFields?.length) return;
+    const values = {};
+    for (const field of this._settingsFields) {
+      const control = this.querySelector(`#setting-${CSS.escape(field.name)}`);
+      if (!control) continue;
+      values[field.name] = control.dataset.settingType === "boolean"
+        ? control.checked
+        : control.value;
+    }
+    button.disabled = true;
+    button.textContent = "Saving…";
+    this._setSettingsStatus("");
+    try {
+      const step = await this._hass.callApi(
+        "POST",
+        `config/config_entries/options/flow/${this._settingsFlowId}`,
+        values
+      );
+      if (step.type === "form") {
+        this._renderIntegrationSettingsStep(step);
+        this._setSettingsStatus("Please correct the highlighted settings and try again.");
+        return;
+      }
+      if (step.type !== "create_entry") {
+        throw new Error(step.description || "Home Assistant could not save the integration settings.");
+      }
+      this._settingsFlowId = null;
+      this._settingsDialog.close();
+      this._setStatus("Integration settings saved. Refreshing the downloader…", "success");
+      window.location.reload();
+    } catch (error) {
+      console.error("Could not save Frigate Recording Downloader settings:", error);
+      this._setSettingsStatus(error.message || "Could not save integration settings.");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Save settings";
+    }
+  }
+
+  _closeIntegrationSettings() {
+    if (this._settingsFlowId) {
+      this._hass.callApi(
+        "DELETE",
+        `config/config_entries/options/flow/${this._settingsFlowId}`
+      ).catch(() => {});
+      this._settingsFlowId = null;
+    }
+    this._settingsDialog?.close();
   }
 
   async _readResponse(response) {
