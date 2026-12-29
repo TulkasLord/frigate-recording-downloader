@@ -87,3 +87,32 @@ def export_job_state(status):
 def download_bytes_match(bytes_sent, expected_bytes):
     """Return whether a streamed response matches its declared content length."""
     return expected_bytes is None or bytes_sent == expected_bytes
+
+
+
+def export_creation_url(auth_url, camera, start_ts, end_ts):
+    """Build Frigate's background export creation endpoint."""
+    return (
+        f"{auth_url.rstrip('/')}/api/export/{quote(camera, safe='')}"
+        f"/start/{int(start_ts)}/end/{int(end_ts)}"
+    )
+
+
+def export_job_url(auth_url, export_id):
+    """Build the Frigate export-job status endpoint."""
+    return f"{auth_url.rstrip('/')}/api/jobs/export/{quote(export_id, safe='')}"
+
+
+def export_record_url(auth_url, export_id):
+    """Build the persistent Frigate export-record endpoint."""
+    return f"{auth_url.rstrip('/')}/api/exports/{quote(export_id, safe='')}"
+
+
+def export_cleanup_url(auth_url):
+    """Build Frigate's bulk export-cleanup endpoint."""
+    return f"{auth_url.rstrip('/')}/api/exports/delete"
+
+
+def legacy_export_cleanup_url(auth_url, export_id):
+    """Build the legacy single-export cleanup endpoint."""
+    return f"{auth_url.rstrip('/')}/api/export/{quote(export_id, safe='')}"
