@@ -91,7 +91,7 @@ If a long export does not finish:
 3. Confirm the authenticated Frigate URL can serve files from its `/exports/` path.
 4. Check Home Assistant logs for export status or MP4 streaming errors.
 
-The integration attempts to delete its temporary export after the download. Frigate requires an administrator account to delete exports; when the supplied Frigate account has camera-only permissions, the completed export may remain in Frigate's Exports page and can be deleted there manually.
+The integration deletes its temporary export after the download. If you cancel preparation or leave the page while an export is running, it schedules cleanup and waits for Frigate to finish before deleting that specific export. Cleanup results are recorded in the Home Assistant log. Frigate requires an administrator account to delete exports; if the supplied Frigate account lacks permission, the export remains in Frigate's Exports page and must be deleted there manually. If Home Assistant stops before a scheduled cleanup finishes, check Frigate's Exports page after it starts again.
 
 ## HTTPS certificate or TLS errors
 
