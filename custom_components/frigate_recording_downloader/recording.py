@@ -71,3 +71,19 @@ def export_download_url(auth_url, video_path):
         raise ValueError("Frigate returned an invalid MP4 filename.")
 
     return f"{auth_url.rstrip('/')}/exports/{quote(filename, safe='')}"
+
+
+
+def export_job_state(status):
+    """Normalize Frigate export job states into the downloader's UI states."""
+    normalized = str(status or "").lower()
+    if normalized in {"failed", "cancelled", "canceled"}:
+        return "failed"
+    if normalized in {"success", "completed"}:
+        return "ready"
+    return "running"
+
+
+def download_bytes_match(bytes_sent, expected_bytes):
+    """Return whether a streamed response matches its declared content length."""
+    return expected_bytes is None or bytes_sent == expected_bytes
