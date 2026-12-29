@@ -18,6 +18,7 @@ SPEC = importlib.util.spec_from_file_location("recording_helpers", MODULE_PATH)
 recording_helpers = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(recording_helpers)
 available_recording_seconds = recording_helpers.available_recording_seconds
+export_download_url = recording_helpers.export_download_url
 
 
 @pytest.mark.parametrize(
@@ -103,3 +104,24 @@ def test_falls_back_to_other_stream_types():
 def test_rejects_invalid_recording_data(recordings):
     with pytest.raises(ValueError):
         available_recording_seconds(recordings, 0, 100)
+
+
+@pytest.mark.parametrize(
+    ("auth_url", "video_path", "expected"),
+    [
+        ("https://frigate.example", "/media/frigate/exports/front_door_abc123.mp4", "https://frigate.example/exports/front_door_abc123.mp4"),
+        ("https://frigate.example/", "/media/frigate/exports/front_door_abc123.mp4", "https://frigate.example/exports/front_door_abc123.mp4"),
+        ("https://frigate.example", "/media/frigate/exports/front door_abc123.mp4", "https://frigate.example/exports/front%20door_abc123.mp4"),
+    ],
+)
+def test_export_download_url(auth_url, video_path, expected):
+    assert export_download_url(auth_url, video_path) == expected
+
+
+@pytest.mark.parametrize(
+    "video_path",
+    [None, "/media/frigate/recordings/front_door/00.00.mp4", "/media/frigate/exports/../../config/secrets.yaml", "/media/frigate/exports/front_door_abc123.mkv", "relative/path.mp4"],
+)
+def test_export_download_url_rejects_unsafe_paths(video_path):
+    with pytest.raises(ValueError):
+        export_download_url("https://frigate.example", video_path)
