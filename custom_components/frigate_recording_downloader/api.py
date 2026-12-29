@@ -18,8 +18,13 @@ from .const import get_frigate_settings, is_user_allowed
 from .recording import (
     available_recording_seconds,
     download_bytes_match,
+    export_cleanup_url,
+    export_creation_url,
     export_download_url,
     export_job_state,
+    export_job_url,
+    export_record_url,
+    legacy_export_cleanup_url,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -347,7 +352,7 @@ class DownloadTicketView(HomeAssistantView):
         try:
             async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
                 async with frigate_session.post(
-                    f"{auth_url}/api/export/{camera_path}/start/{start_ts}/end/{end_ts}",
+                    export_creation_url(auth_url, camera, start_ts, end_ts),
                     json={"source": "recordings"},
                     headers={"Cookie": f"frigate_token={frigate_token}"},
                     ssl=verify_ssl,
@@ -447,7 +452,7 @@ class ExportStatusView(HomeAssistantView):
             async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
                 job = None
                 async with frigate_session.get(
-                    f"{auth_url}/api/jobs/export/{encoded_id}",
+                    export_job_url(auth_url, export_id),
                     headers=headers,
                     ssl=verify_ssl,
                     timeout=ClientTimeout(total=20),
@@ -488,7 +493,7 @@ class ExportStatusView(HomeAssistantView):
                 # persistent export record is also the compatibility path for
                 # older Frigate releases without /api/jobs/export/{id}.
                 async with frigate_session.get(
-                    f"{auth_url}/api/exports/{encoded_id}",
+                    export_record_url(auth_url, export_id),
                     headers=headers,
                     ssl=verify_ssl,
                     timeout=ClientTimeout(total=20),
@@ -670,7 +675,7 @@ class StreamDownloadView(HomeAssistantView):
                     if export_ready:
                         try:
                             async with frigate_session.post(
-                                f"{auth_url}/api/exports/delete",
+                                export_cleanup_url(auth_url),
                                 json={"ids": [export_id]},
                                 headers=headers,
                                 ssl=verify_ssl,
@@ -681,7 +686,7 @@ class StreamDownloadView(HomeAssistantView):
                                 # Older Frigate releases exposed single-export
                                 # deletion before the bulk delete endpoint.
                                 async with frigate_session.delete(
-                                    f"{auth_url}/api/export/{encoded_id}",
+                                    legacy_export_cleanup_url(auth_url, export_id),
                                     headers=headers,
                                     ssl=verify_ssl,
                                     timeout=ClientTimeout(total=20),
