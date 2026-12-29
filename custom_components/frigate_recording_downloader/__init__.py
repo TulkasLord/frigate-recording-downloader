@@ -63,7 +63,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             frontend_url_path=PANEL_PATH,
             sidebar_title=get_sidebar_title(entry),
             sidebar_icon="mdi:archive-arrow-down-outline",
-            module_url=f"{STATIC_PATH}/frigate-downloader.js",
+            module_url=f"{STATIC_PATH}/frigate-downloader.js?v=20261229-1",
             embed_iframe=False,
             require_admin=not get_allow_non_admin_users(entry),
             config={},
