@@ -236,6 +236,18 @@ class FrigateRecordingDownloader extends HTMLElement {
   }
 
   async _openIntegrationSettings(button) {
+    // Open a tab synchronously during the click so browser popup blockers
+    // allow it. Keep this downloader panel open in the original tab.
+    const settingsWindow = window.open("about:blank", "_blank");
+    if (!settingsWindow) {
+      this._setStatus(
+        "The settings tab was blocked by your browser. Allow pop-ups for Home Assistant and try again.",
+        "warning"
+      );
+      return;
+    }
+    settingsWindow.opener = null;
+
     button.disabled = true;
     try {
       const entries = await this._hass.callApi(
@@ -249,13 +261,13 @@ class FrigateRecordingDownloader extends HTMLElement {
         throw new Error("The Frigate Recording Downloader config entry was not found.");
       }
 
-      // Home Assistant does not expose its native options-flow dialog as a
-      // public API to custom panels. Open the integration's native details
-      // page instead, where Home Assistant provides the Configure action.
-      window.location.assign(
-        `/config/integrations/integration/frigate_recording_downloader#config_entry=${encodeURIComponent(entry.entry_id)}`
-      );
+      // Use Home Assistant's native integration page in a separate tab.
+      // The original tab remains on this panel, so its Back navigation is
+      // unaffected and the user can return by closing the settings tab.
+      settingsWindow.location.href =
+        `/config/integrations/integration/frigate_recording_downloader#config_entry=${encodeURIComponent(entry.entry_id)}`;
     } catch (error) {
+      settingsWindow.close();
       console.error("Could not open Frigate Recording Downloader settings:", error);
       this._setStatus(
         error.message || "Could not open integration settings. Check the Home Assistant logs.",
