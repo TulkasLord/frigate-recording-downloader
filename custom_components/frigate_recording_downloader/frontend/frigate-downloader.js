@@ -177,7 +177,23 @@ class FrigateRecordingDownloader extends HTMLElement {
     const settingsButton = this.querySelector("#open-settings");
     if (this._hass?.user?.is_admin) {
       settingsButton.hidden = false;
-      settingsButton.addEventListener("click", () => this._openIntegrationSettings(settingsButton));
+      settingsButton.disabled = true;
+      settingsButton.addEventListener("click", () => {
+        if (!this._integrationSettingsUrl) {
+          this._setStatus(
+            "Integration settings are not ready yet. Please try again in a moment.",
+            "warning"
+          );
+          return;
+        }
+
+        // Open the final URL directly. Avoid an about:blank redirect entry,
+        // which can make browser Back navigation appear to bounce through
+        // Home Assistant's dashboard.
+        const settingsWindow = window.open(this._integrationSettingsUrl, "_blank");
+        if (settingsWindow) settingsWindow.opener = null;
+      });
+      this._prepareIntegrationSettings(settingsButton);
     }
     const start = this.querySelector("#start");
     const duration = this.querySelector("#duration");
@@ -235,20 +251,7 @@ class FrigateRecordingDownloader extends HTMLElement {
     await this._loadCameras();
   }
 
-  async _openIntegrationSettings(button) {
-    // Open a tab synchronously during the click so browser popup blockers
-    // allow it. Keep this downloader panel open in the original tab.
-    const settingsWindow = window.open("about:blank", "_blank");
-    if (!settingsWindow) {
-      this._setStatus(
-        "The settings tab was blocked by your browser. Allow pop-ups for Home Assistant and try again.",
-        "warning"
-      );
-      return;
-    }
-    settingsWindow.opener = null;
-
-    button.disabled = true;
+  async _prepareIntegrationSettings(button) {
     try {
       const entries = await this._hass.callApi(
         "GET",
@@ -261,16 +264,13 @@ class FrigateRecordingDownloader extends HTMLElement {
         throw new Error("The Frigate Recording Downloader config entry was not found.");
       }
 
-      // Use Home Assistant's native integration page in a separate tab.
-      // The original tab remains on this panel, so its Back navigation is
-      // unaffected and the user can return by closing the settings tab.
-      settingsWindow.location.href =
+      const route =
         `/config/integrations/integration/frigate_recording_downloader#config_entry=${encodeURIComponent(entry.entry_id)}`;
+      this._integrationSettingsUrl = new URL(route, window.location.origin).href;
     } catch (error) {
-      settingsWindow.close();
-      console.error("Could not open Frigate Recording Downloader settings:", error);
+      console.error("Could not prepare Frigate Recording Downloader settings:", error);
       this._setStatus(
-        error.message || "Could not open integration settings. Check the Home Assistant logs.",
+        error.message || "Could not load integration settings. Check the Home Assistant logs.",
         "error"
       );
     } finally {
