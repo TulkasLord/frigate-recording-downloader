@@ -1,0 +1,105 @@
+"""Tests for recording interval availability without importing Home Assistant."""
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+
+# Load the pure helper directly: importing the integration package would execute
+# its Home Assistant-dependent __init__.py, which these unit tests do not need.
+MODULE_PATH = (
+    Path(__file__).parents[1]
+    / "custom_components"
+    / "frigate_recording_downloader"
+    / "recording.py"
+)
+SPEC = importlib.util.spec_from_file_location("recording_helpers", MODULE_PATH)
+recording_helpers = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(recording_helpers)
+available_recording_seconds = recording_helpers.available_recording_seconds
+
+
+@pytest.mark.parametrize(
+    ("recordings", "expected"),
+    [
+        ([], (0, 0)),
+        ([{"start_time": 10, "end_time": 20}], (10, 1)),
+        (
+            [
+                {"start_time": 10, "end_time": 25},
+                {"start_time": 20, "end_time": 30},
+            ],
+            (20, 1),
+        ),
+        (
+            [
+                {"start_time": 10, "end_time": 20},
+                {"start_time": 20, "end_time": 30},
+            ],
+            (20, 1),
+        ),
+        (
+            [
+                {"start_time": 10, "end_time": 20},
+                {"start_time": 30, "end_time": 40},
+            ],
+            (20, 2),
+        ),
+    ],
+)
+def test_available_recording_seconds_merges_intervals(recordings, expected):
+    assert available_recording_seconds(recordings, 0, 100) == expected
+
+
+def test_clips_intervals_to_requested_window():
+    recordings = [{"start_time": 5, "end_time": 25}]
+    assert available_recording_seconds(recordings, 10, 20) == (10, 1)
+
+
+def test_ignores_intervals_outside_requested_window():
+    recordings = [
+        {"start_time": 0, "end_time": 9},
+        {"start_time": 21, "end_time": 30},
+    ]
+    assert available_recording_seconds(recordings, 10, 20) == (0, 0)
+
+
+def test_prefers_main_stream_over_sub_and_other_streams():
+    recordings = [
+        {"start_time": 10, "end_time": 20, "stream_type": "main"},
+        {"start_time": 30, "end_time": 50, "stream_type": "sub"},
+        {"start_time": 60, "end_time": 90, "stream_type": "audio"},
+    ]
+    assert available_recording_seconds(recordings, 0, 100) == (10, 1)
+
+
+def test_falls_back_to_sub_stream_when_main_is_missing():
+    recordings = [
+        {"start_time": 10, "end_time": 20, "stream_type": "sub"},
+        {"start_time": 30, "end_time": 50, "stream_type": "audio"},
+    ]
+    assert available_recording_seconds(recordings, 0, 100) == (10, 1)
+
+
+def test_falls_back_to_other_stream_types():
+    recordings = [{"start_time": 10, "end_time": 20, "stream_type": "audio"}]
+    assert available_recording_seconds(recordings, 0, 100) == (10, 1)
+
+
+@pytest.mark.parametrize(
+    "recordings",
+    [
+        None,
+        {},
+        ["not-a-recording"],
+        [{}],
+        [{"start_time": "bad", "end_time": 20}],
+        [{"start_time": 10}],
+        [{"start_time": float("nan"), "end_time": 20}],
+        [{"start_time": 10, "end_time": float("inf")}],
+    ],
+)
+def test_rejects_invalid_recording_data(recordings):
+    with pytest.raises(ValueError):
+        available_recording_seconds(recordings, 0, 100)
