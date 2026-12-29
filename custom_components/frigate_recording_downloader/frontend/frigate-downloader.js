@@ -190,8 +190,11 @@ class FrigateRecordingDownloader extends HTMLElement {
           if (!entry) {
             throw new Error("The Frigate Recording Downloader config entry was not found.");
           }
-          this._hass.navigate(
-            `/config/integrations/integration/frigate_recording_downloader#config_entry=${entry.entry_id}`
+          // The Home Assistant hass object does not expose a navigate() method.
+          // Use the internal URL directly; Home Assistant restores the current session
+          // and opens the selected integration entry after the page loads.
+          window.location.assign(
+            `/config/integrations/integration/frigate_recording_downloader#config_entry=${encodeURIComponent(entry.entry_id)}`
           );
         } catch (error) {
           console.error("Could not open Frigate Recording Downloader settings:", error);
