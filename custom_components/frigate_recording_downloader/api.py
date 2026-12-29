@@ -651,12 +651,23 @@ class StreamDownloadView(HomeAssistantView):
                                 ssl=verify_ssl,
                                 timeout=ClientTimeout(total=20),
                             ) as cleanup_response:
-                                if cleanup_response.status not in (200, 204):
-                                    _LOGGER.debug(
-                                        "Frigate export cleanup for %s returned HTTP %s",
-                                        export_id,
-                                        cleanup_response.status,
-                                    )
+                                cleanup_status = cleanup_response.status
+                            if cleanup_status in (404, 405):
+                                # Older Frigate releases exposed single-export
+                                # deletion before the bulk delete endpoint.
+                                async with frigate_session.delete(
+                                    f"{auth_url}/api/export/{encoded_id}",
+                                    headers=headers,
+                                    ssl=verify_ssl,
+                                    timeout=ClientTimeout(total=20),
+                                ) as legacy_cleanup_response:
+                                    cleanup_status = legacy_cleanup_response.status
+                            if cleanup_status not in (200, 204):
+                                _LOGGER.debug(
+                                    "Frigate export cleanup for %s returned HTTP %s",
+                                    export_id,
+                                    cleanup_status,
+                                )
                         except (ClientError, TimeoutError):
                             _LOGGER.debug("Could not clean up temporary Frigate export %s", export_id, exc_info=True)
         except (ClientError, TimeoutError, ConnectionError, OSError, ValueError):
