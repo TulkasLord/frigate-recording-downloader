@@ -11,6 +11,7 @@ from homeassistant.helpers import config_validation as cv
 
 from .api import (
     CamerasView,
+    CancelExportView,
     DownloadTicketView,
     ExportStatusView,
     RecordingDatesView,
@@ -39,6 +40,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.http.register_view(CamerasView())
         hass.http.register_view(RecordingDatesView())
         hass.http.register_view(DownloadTicketView())
+        hass.http.register_view(CancelExportView())
         hass.http.register_view(ExportStatusView())
         hass.http.register_view(StreamDownloadView())
 
