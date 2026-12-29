@@ -15,6 +15,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
 from .const import get_frigate_settings, is_user_allowed
+from .recording import available_recording_seconds
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -25,56 +26,6 @@ MIN_CLIP_SECONDS = 60
 MAX_CLIP_SECONDS = 24 * 60 * 60
 CAMERA_RE = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
 
-
-def _available_recording_seconds(recordings, start_ts, end_ts):
-    """Return the union duration and interval count within the requested window."""
-    if not isinstance(recordings, list):
-        raise ValueError("Frigate returned an unexpected recordings response.")
-
-    intervals_by_stream = {"main": [], "sub": []}
-    other_intervals = []
-    for recording in recordings:
-        if not isinstance(recording, dict):
-            raise ValueError("Frigate returned an invalid recording entry.")
-        try:
-            segment_start = float(recording["start_time"])
-            segment_end = float(recording["end_time"])
-        except (KeyError, TypeError, ValueError):
-            raise ValueError("Frigate returned a recording without valid time bounds.") from None
-        if not math.isfinite(segment_start) or not math.isfinite(segment_end):
-            raise ValueError("Frigate returned invalid recording time bounds.")
-        clipped_start = max(float(start_ts), segment_start)
-        clipped_end = min(float(end_ts), segment_end)
-        if clipped_end > clipped_start:
-            stream_type = recording.get("stream_type")
-            interval = (clipped_start, clipped_end)
-            if stream_type in intervals_by_stream:
-                intervals_by_stream[stream_type].append(interval)
-            else:
-                other_intervals.append(interval)
-
-    # Frigate's clip endpoint prefers main-stream recordings and only falls
-    # back to sub-stream recordings when no main-stream segments are present.
-    if intervals_by_stream["main"]:
-        intervals = intervals_by_stream["main"]
-    elif intervals_by_stream["sub"]:
-        intervals = intervals_by_stream["sub"]
-    else:
-        intervals = other_intervals
-
-    if not intervals:
-        return 0, 0
-
-    intervals.sort()
-    merged = []
-    for interval_start, interval_end in intervals:
-        if merged and interval_start <= merged[-1][1]:
-            merged[-1] = (merged[-1][0], max(merged[-1][1], interval_end))
-        else:
-            merged.append((interval_start, interval_end))
-
-    available_seconds = sum(end - start for start, end in merged)
-    return min(end_ts - start_ts, int(round(available_seconds))), len(merged)
 
 
 class CamerasView(HomeAssistantView):
@@ -361,7 +312,7 @@ class DownloadTicketView(HomeAssistantView):
                             status_code=502,
                         )
                     recordings = await recordings_response.json()
-                available_seconds, interval_count = _available_recording_seconds(
+                available_seconds, interval_count = available_recording_seconds(
                     recordings, start_ts, end_ts
                 )
         except ValueError as err:
