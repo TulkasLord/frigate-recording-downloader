@@ -567,6 +567,8 @@ class StreamDownloadView(HomeAssistantView):
         filename = f"{camera_name}_{datetime.fromtimestamp(start_ts).strftime('%Y%m%d_%H%M')}.mp4"
         response_prepared = False
         export_ready = False
+        bytes_sent = 0
+        expected_bytes = None
 
         try:
             async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
@@ -613,6 +615,7 @@ class StreamDownloadView(HomeAssistantView):
                         ):
                             return error_response(502, "Frigate did not return an MP4 file.")
 
+                        expected_bytes = upstream.content_length
                         response = web.StreamResponse(
                             status=200,
                             headers={
@@ -622,8 +625,8 @@ class StreamDownloadView(HomeAssistantView):
                                 "X-Content-Type-Options": "nosniff",
                                 "Referrer-Policy": "no-referrer",
                                 **(
-                                    {"Content-Length": upstream.headers["Content-Length"]}
-                                    if upstream.headers.get("Content-Length")
+                                    {"Content-Length": str(expected_bytes)}
+                                    if expected_bytes is not None
                                     else {}
                                 ),
                             },
@@ -635,7 +638,23 @@ class StreamDownloadView(HomeAssistantView):
                         response_prepared = True
                         async for chunk in upstream.content.iter_chunked(1024 * 1024):
                             await response.write(chunk)
+                            bytes_sent += len(chunk)
+
+                        # A short upstream response must remain an incomplete
+                        # HTTP download. Do not send EOF, which could make a
+                        # truncated MP4 look like a successful transfer.
+                        if expected_bytes is not None and bytes_sent != expected_bytes:
+                            raise ConnectionError(
+                                f"Frigate export ended early: received {bytes_sent} "
+                                f"of {expected_bytes} bytes."
+                            )
+
                         await response.write_eof()
+                        _LOGGER.info(
+                            "Frigate MP4 export %s streamed successfully (%s bytes)",
+                            export_id,
+                            bytes_sent,
+                        )
                         return response
                 finally:
                     # These exports are created solely for this download. Remove
@@ -671,7 +690,16 @@ class StreamDownloadView(HomeAssistantView):
                         except (ClientError, TimeoutError):
                             _LOGGER.debug("Could not clean up temporary Frigate export %s", export_id, exc_info=True)
         except (ClientError, TimeoutError, ConnectionError, OSError, ValueError):
-            _LOGGER.exception("Frigate MP4 export download failed for %s", export_id)
+            _LOGGER.exception(
+                "Frigate MP4 export download failed for %s after sending %s bytes "
+                "(expected %s bytes)",
+                export_id,
+                bytes_sent,
+                expected_bytes if expected_bytes is not None else "unknown",
+            )
             if response_prepared:
+                # HTTP headers are already committed. Raising closes the
+                # response without a successful EOF so the browser can detect
+                # an interrupted/incomplete download.
                 raise
             return error_response(502, "Unable to complete the Frigate recording download.")
