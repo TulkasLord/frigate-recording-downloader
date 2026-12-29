@@ -24,6 +24,7 @@ download_bytes_match = recording_helpers.download_bytes_match
 export_creation_url = recording_helpers.export_creation_url
 export_job_url = recording_helpers.export_job_url
 export_record_url = recording_helpers.export_record_url
+export_cleanup_ready = recording_helpers.export_cleanup_ready
 export_cleanup_url = recording_helpers.export_cleanup_url
 legacy_export_cleanup_url = recording_helpers.legacy_export_cleanup_url
 
@@ -204,3 +205,19 @@ def test_export_cleanup_supports_current_and_legacy_endpoints():
     assert legacy_export_cleanup_url(
         "https://frigate.example/", "export-123"
     ) == "https://frigate.example/api/export/export-123"
+
+
+
+@pytest.mark.parametrize(
+    ("export_data", "expected"),
+    [
+        ({"in_progress": True}, False),
+        ({"in_progress": False}, True),
+        ({"in_progress": None}, True),
+        ({}, True),
+        (None, False),
+        ([], False),
+    ],
+)
+def test_export_cleanup_waits_until_export_is_finished(export_data, expected):
+    assert export_cleanup_ready(export_data) is expected
