@@ -720,7 +720,7 @@ class FrigateRecordingDownloader extends HTMLElement {
     this._exportAbortController.abort();
     this.querySelector("#export-progress").close();
     this._setStatus(
-      "Download cancelled. Frigate may continue preparing the export in the background.",
+      "Cleanup requested. Frigate may need to finish preparing the export before it can be deleted.",
       "warning"
     );
   }
