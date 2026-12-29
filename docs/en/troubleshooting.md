@@ -80,6 +80,19 @@ Frigate may have recordings for only part of the requested interval. The integra
 
 Browser and mobile Companion app behavior is still part of the project's broader compatibility testing. If a problem occurs only on one browser or device, include its version and platform in the report.
 
+## Long MP4 downloads stall or remain at 0 B/s
+
+Long recordings are prepared through Frigate's background export API instead of the direct `clip.mp4` endpoint. The panel shows the export step and progress, then starts the MP4 download after Frigate finishes preparing the file.
+
+If a long export does not finish:
+
+1. Check Frigate's **Exports** page for the export and whether it is still processing.
+2. Check Frigate logs for FFmpeg/export errors and confirm the Frigate media volume has enough free space.
+3. Confirm the authenticated Frigate URL can serve files from its `/exports/` path.
+4. Check Home Assistant logs for export status or MP4 streaming errors.
+
+The integration attempts to delete its temporary export after the download. Frigate requires an administrator account to delete exports; when the supplied Frigate account has camera-only permissions, the completed export may remain in Frigate's Exports page and can be deleted there manually.
+
 ## HTTPS certificate or TLS errors
 
 When certificate verification is enabled, Home Assistant must trust the certificate presented by the Frigate endpoint. Check the certificate chain, expiration, hostname, and TLS configuration.
