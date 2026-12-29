@@ -25,6 +25,7 @@ export_creation_url = recording_helpers.export_creation_url
 export_job_url = recording_helpers.export_job_url
 export_record_url = recording_helpers.export_record_url
 export_cleanup_ready = recording_helpers.export_cleanup_ready
+stale_downloader_export_id = recording_helpers.stale_downloader_export_id
 export_cleanup_url = recording_helpers.export_cleanup_url
 legacy_export_cleanup_url = recording_helpers.legacy_export_cleanup_url
 
@@ -228,3 +229,81 @@ def test_export_cleanup_supports_current_and_legacy_endpoints():
 def test_export_cleanup_requires_explicit_finished_state(export_data, expected):
     """Never authorize deletion without an explicit boolean false from Frigate."""
     assert export_cleanup_ready(export_data) is expected
+
+
+
+@pytest.mark.parametrize(
+    ("export_data", "now", "expected"),
+    [
+        (
+            {
+                "id": "backyard_wfcmvc",
+                "camera": "backyard",
+                "date": 1000,
+                "video_path": "/media/frigate/exports/backyard_20261229_110000-20261229_120000_wfcmvc.mp4",
+                "in_progress": False,
+            },
+            1000 + 24 * 60 * 60,
+            None,
+        ),
+        (
+            {
+                "id": "backyard_wfcmvc",
+                "camera": "backyard",
+                "date": 1000,
+                "video_path": "/media/frigate/exports/backyard_20261229_110000-20261229_120000_wfcmvc.mp4",
+                "in_progress": False,
+            },
+            1000 + 24 * 60 * 60 + 1,
+            "backyard_wfcmvc",
+        ),
+        (
+            {
+                "id": "backyard_wfcmvc",
+                "camera": "backyard",
+                "date": 1000,
+                "video_path": "/media/frigate/exports/backyard_20261229_110000-20261229_120000_wfcmvc.mp4",
+                "in_progress": True,
+            },
+            1000 + 48 * 60 * 60,
+            None,
+        ),
+        (
+            {
+                "id": "user_export",
+                "camera": "backyard",
+                "date": 1000,
+                "video_path": "/media/frigate/exports/backyard_20261229_110000-20261229_120000_wfcmvc.mp4",
+                "in_progress": False,
+            },
+            1000 + 48 * 60 * 60,
+            None,
+        ),
+        (
+            {
+                "id": "backyard_wfcmvc",
+                "camera": "backyard",
+                "date": 1000,
+                "video_path": "/media/frigate/exports/../important.mp4",
+                "in_progress": False,
+            },
+            1000 + 48 * 60 * 60,
+            None,
+        ),
+        (
+            {
+                "id": "backyard_wfcmvc",
+                "camera": "backyard",
+                "date": 1000,
+                "video_path": "/media/frigate/exports/backyard_20261229_110000-20261229_120000_wfcmvc.mp4",
+                "in_progress": False,
+            },
+            999,
+            None,
+        ),
+    ],
+)
+def test_stale_downloader_export_id_only_matches_old_completed_own_exports(
+    export_data, now, expected
+):
+    assert stale_downloader_export_id(export_data, now) == expected
