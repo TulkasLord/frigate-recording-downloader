@@ -177,8 +177,31 @@ class FrigateRecordingDownloader extends HTMLElement {
     const settingsButton = this.querySelector("#open-settings");
     if (this._hass?.user?.is_admin) {
       settingsButton.hidden = false;
-      settingsButton.addEventListener("click", () => {
-        this._hass.navigate("/config/integrations/integration/frigate_recording_downloader");
+      settingsButton.addEventListener("click", async () => {
+        settingsButton.disabled = true;
+        try {
+          const entries = await this._hass.callApi(
+            "GET",
+            "config/config_entries/entry?domain=frigate_recording_downloader"
+          );
+          const entry = entries.find(
+            (configEntry) => configEntry.domain === "frigate_recording_downloader"
+          );
+          if (!entry) {
+            throw new Error("The Frigate Recording Downloader config entry was not found.");
+          }
+          this._hass.navigate(
+            `/config/integrations/integration/frigate_recording_downloader#config_entry=${entry.entry_id}`
+          );
+        } catch (error) {
+          console.error("Could not open Frigate Recording Downloader settings:", error);
+          this._setStatus(
+            "Could not open integration settings. Open Settings > Devices & services > Integrations and select Frigate Recording Downloader.",
+            "error"
+          );
+        } finally {
+          settingsButton.disabled = false;
+        }
       });
     }
     const start = this.querySelector("#start");
