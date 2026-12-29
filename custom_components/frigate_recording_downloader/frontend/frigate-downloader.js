@@ -70,6 +70,15 @@ class FrigateRecordingDownloader extends HTMLElement {
         .help-dialog .help-button { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 12px; }
         .actions { display:flex; gap:10px; justify-content:flex-end; }
         .actions button.secondary { background:var(--secondary-background-color); color:var(--primary-text-color); }
+        #export-progress { width:min(440px, calc(100% - 48px)); padding:24px; }
+        #export-progress::backdrop { background:#0009; }
+        #export-progress p { margin:12px 0; }
+        .export-progress-track { height:12px; overflow:hidden; border-radius:999px; background:var(--secondary-background-color); }
+        .export-progress-fill { width:0%; height:100%; border-radius:inherit; background:var(--primary-color); transition:width .35s ease; }
+        .export-progress-fill.indeterminate { width:35%; animation:export-progress-slide 1.4s ease-in-out infinite alternate; }
+        @keyframes export-progress-slide { from { transform:translateX(0); } to { transform:translateX(185%); } }
+        .export-progress-actions { display:flex; justify-content:flex-end; margin-top:22px; }
+        .export-progress-actions button { margin:0; background:var(--secondary-background-color); color:var(--primary-text-color); }
       </style>
       <div class="wrap">
         <div class="card">
@@ -170,6 +179,17 @@ class FrigateRecordingDownloader extends HTMLElement {
             <button id="confirm" type="submit" value="download">Authenticate &amp; download</button>
           </div>
         </form>
+      </dialog>
+      <dialog id="export-progress" aria-labelledby="export-progress-title">
+        <h2 id="export-progress-title">Preparing your MP4</h2>
+        <p id="export-progress-message" role="status" aria-live="polite">Connecting to Frigate…</p>
+        <div class="export-progress-track" role="progressbar" aria-label="Frigate export progress" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Preparing">
+          <div class="export-progress-fill indeterminate" id="export-progress-fill"></div>
+        </div>
+        <p class="muted">Large recordings may take several minutes. You can cancel while Frigate prepares the export.</p>
+        <div class="export-progress-actions">
+          <button id="cancel-export" type="button">Cancel</button>
+        </div>
       </dialog>`;
 
     this.querySelector("#open-help").addEventListener("click", () => this.querySelector("#help-center").showModal());
@@ -244,6 +264,11 @@ class FrigateRecordingDownloader extends HTMLElement {
     };
     this.querySelector("#cancel-credentials").addEventListener("click", closeDialog);
     this.querySelector("#close-credentials").addEventListener("click", closeDialog);
+    this.querySelector("#cancel-export").addEventListener("click", () => this._cancelExport());
+    this.querySelector("#export-progress").addEventListener("cancel", event => {
+      event.preventDefault();
+      this._cancelExport();
+    });
     this._renderCalendar();
     this._updatePeriod();
     await this._loadCameras();
@@ -602,6 +627,34 @@ class FrigateRecordingDownloader extends HTMLElement {
     this.querySelector("#credentials").showModal();
   }
 
+  _setExportProgress(message, percent = null) {
+    const dialog = this.querySelector("#export-progress");
+    const fill = this.querySelector("#export-progress-fill");
+    const track = dialog.querySelector('[role="progressbar"]');
+    dialog.querySelector("#export-progress-message").textContent = message;
+    const known = Number.isFinite(percent) && percent >= 0 && percent <= 100;
+    fill.classList.toggle("indeterminate", !known);
+    fill.style.width = known ? `${Math.round(percent)}%` : "35%";
+    if (known) {
+      track.setAttribute("aria-valuenow", String(Math.round(percent)));
+      track.setAttribute("aria-valuetext", `${Math.round(percent)}% complete`);
+    } else {
+      track.removeAttribute("aria-valuenow");
+      track.setAttribute("aria-valuetext", "Preparing");
+    }
+  }
+
+  _cancelExport() {
+    if (!this._exportAbortController) return;
+    this._exportCancelled = true;
+    this._exportAbortController.abort();
+    this.querySelector("#export-progress").close();
+    this._setStatus(
+      "Download cancelled. Frigate may continue preparing the export in the background.",
+      "warning"
+    );
+  }
+
   async _waitForExport(statusPath) {
     if (!statusPath) throw new Error("Frigate did not return an export status URL.");
 
@@ -610,12 +663,13 @@ class FrigateRecordingDownloader extends HTMLElement {
 
     while (Date.now() < deadline) {
       try {
-        const response = await fetch(statusPath, { headers: this._headers() });
+        const response = await fetch(statusPath, { headers: this._headers(), signal: this._exportAbortController.signal });
         const data = await this._readResponse(response);
+        if (this._exportCancelled) throw new DOMException("Export wait cancelled.", "AbortError");
         if (!response.ok) {
           if (response.status >= 500 && temporaryFailures < 5) {
             temporaryFailures += 1;
-            this._setStatus("Waiting for Frigate to respond…", "warning");
+            this._setExportProgress("Frigate is temporarily unavailable. Retrying…");
             await new Promise(resolve => setTimeout(resolve, 3000));
             continue;
           }
@@ -623,6 +677,7 @@ class FrigateRecordingDownloader extends HTMLElement {
         }
         temporaryFailures = 0;
 
+        if (this._exportCancelled) throw new DOMException("Export wait cancelled.", "AbortError");
         if (data.status === "ready") return;
         if (data.status === "failed") {
           throw new Error(data.error || "Frigate could not complete the MP4 export.");
@@ -633,16 +688,18 @@ class FrigateRecordingDownloader extends HTMLElement {
         const progress = Number.isFinite(percent) && percent > 0
           ? ` · ${Math.round(percent)}%`
           : "";
-        this._setStatus(`Preparing MP4 in Frigate: ${step}${progress}. Large recordings may take several minutes…`, "info");
+        this._setExportProgress(`Preparing MP4 in Frigate: ${step}${progress}. Large recordings may take several minutes…`, Number.isFinite(percent) && percent >= 0 && percent <= 100 ? percent : null);
       } catch (error) {
+        if (error.name === "AbortError" && this._exportCancelled) return;
         if (error instanceof TypeError && temporaryFailures < 5) {
           temporaryFailures += 1;
-          this._setStatus("Connection to Frigate was interrupted. Retrying…", "warning");
+          this._setExportProgress("Connection to Frigate was interrupted. Retrying…");
         } else {
           throw error;
         }
       }
 
+      if (this._exportCancelled) return;
       await new Promise(resolve => setTimeout(resolve, 2000));
     }
 
@@ -692,17 +749,27 @@ class FrigateRecordingDownloader extends HTMLElement {
         this._setStatus("All requested recording time is available. Starting MP4 download…", "success");
       }
 
-      // Frigate prepares longer recordings as background exports. Poll the
-      // signed status URL so the user sees progress before the browser starts
-      // downloading the completed MP4.
+      // Frigate prepares longer recordings as background exports. Show a
+      // blocking, cancellable dialog while polling for completion.
+      this._exportCancelled = false;
+      this._exportAbortController = new AbortController();
+      const progressDialog = this.querySelector("#export-progress");
+      this._setExportProgress("Connecting to Frigate…");
+      progressDialog.showModal();
       await this._waitForExport(data.status_path);
+      if (this._exportCancelled) return;
+      progressDialog.close();
       this._setStatus("Frigate export is ready. Starting MP4 download…", "success");
       window.location.assign(data.download_path);
     } catch (error) {
       passwordInput.value = "";
-      this._setStatus(error.message, "error");
-      this._setAuthStatus(error.message, "error");
+      if (!(this._exportCancelled && error.name === "AbortError")) {
+        this.querySelector("#export-progress").close();
+        this._setStatus(error.message, "error");
+        this._setAuthStatus(error.message, "error");
+      }
     } finally {
+      this._exportAbortController = null;
       button.disabled = false;
       button.textContent = "Authenticate & download";
     }
