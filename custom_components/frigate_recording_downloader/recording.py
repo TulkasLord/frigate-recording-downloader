@@ -74,6 +74,11 @@ def export_download_url(auth_url, video_path):
 
 
 
+def export_cleanup_ready(export_data):
+    """Return whether a Frigate export is no longer being written."""
+    return isinstance(export_data, dict) and not export_data.get("in_progress", False)
+
+
 def export_job_state(status):
     """Normalize Frigate export job states into the downloader's UI states."""
     normalized = str(status or "").lower()
