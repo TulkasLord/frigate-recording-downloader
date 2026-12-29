@@ -397,8 +397,7 @@ class FrigateRecordingDownloader extends HTMLElement {
         this._selectedDate = date;
         this._syncStartFromCalendar();
         this._renderCalendar();
-        note.textContent = "Selected date has Frigate recordings.";
-      });
+        note.textContent = "Selected date has Frigate recordings.";      });
       grid.append(button);
     }
     // Keep six fixed calendar weeks so controls below never jump.
@@ -765,12 +764,18 @@ class FrigateRecordingDownloader extends HTMLElement {
       this._setAuthStatus("", "info");
       dialog.close();
 
-      const partialFootage = data.available_seconds < data.requested_seconds;
+      const requestedSeconds = Number(data.requested_seconds);
+      const availableSeconds = Number(data.available_seconds);
+      // Frigate's coverage calculation can differ slightly because of segment boundaries.
+      // Ignore differences of one minute or less to avoid false partial-recording warnings.
+      const partialFootage = Number.isFinite(requestedSeconds) &&
+        Number.isFinite(availableSeconds) &&
+        requestedSeconds - availableSeconds > 60;
       const requestedDuration = this._formatDuration(data.requested_seconds);
       const availableDuration = this._formatDuration(data.available_seconds);
       if (partialFootage) {
         this._setStatus(
-          `SHORTER RECORDING EXPECTED: You requested ${requestedDuration}, but Frigate reports only ${availableDuration} of recordings in that time range. The MP4 may be shorter than requested.`,
+          `RECORDING MAY BE INCOMPLETE: You requested ${requestedDuration}. Frigate found about ${availableDuration} of recorded footage in that time range. The MP4 may be shorter than ${requestedDuration} and may contain gaps.`,
           "warning"
         );
       } else {
@@ -781,7 +786,7 @@ class FrigateRecordingDownloader extends HTMLElement {
       }
 
       // Frigate prepares longer recordings as background exports. Show a
-      // blocking, cancellable dialog while polling for completion.
+      // modeless, cancellable panel so Home Assistant remains usable.
       this._exportCancelled = false;
       this._exportActive = true;
       this._exportAbortController = new AbortController();
@@ -795,7 +800,7 @@ class FrigateRecordingDownloader extends HTMLElement {
       progressDialog.close();
       if (partialFootage) {
         this._setStatus(
-          `DOWNLOAD STARTED — SHORTER RECORDING: Requested ${requestedDuration}; Frigate reported only ${availableDuration} available. The downloaded MP4 may not cover the full requested period.`,
+          `DOWNLOAD STARTED — POSSIBLY INCOMPLETE: You requested ${requestedDuration}; Frigate found about ${availableDuration} of recorded footage. The MP4 may be shorter than requested and may contain gaps.`,
           "warning"
         );
       } else {
