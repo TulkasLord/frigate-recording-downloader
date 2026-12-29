@@ -1,6 +1,7 @@
 """Authenticated Frigate proxy with short-lived signed download URLs."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import re
@@ -34,10 +35,123 @@ DOWNLOAD_COOKIE_NAME = "frigate_recording_downloader_auth"
 DOWNLOAD_COOKIE_SCOPE = "/api/frigate_recording_downloader/"
 DOWNLOAD_COOKIE_PATH = f"{DOWNLOAD_COOKIE_SCOPE}download"
 DOWNLOAD_STATUS_PATH = f"{DOWNLOAD_COOKIE_SCOPE}status"
+DOWNLOAD_CANCEL_PATH = f"{DOWNLOAD_COOKIE_SCOPE}cancel"
 MIN_CLIP_SECONDS = 60
 MAX_CLIP_SECONDS = 24 * 60 * 60
 CAMERA_RE = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
 
+
+async def _delete_frigate_export(session, auth_url, export_id, headers, verify_ssl):
+    """Delete one integration-created export using the supported Frigate API."""
+    async with session.post(
+        export_cleanup_url(auth_url),
+        json={"ids": [export_id]},
+        headers=headers,
+        ssl=verify_ssl,
+        timeout=ClientTimeout(total=20),
+    ) as response:
+        status = response.status
+
+    if status in (404, 405):
+        async with session.delete(
+            legacy_export_cleanup_url(auth_url, export_id),
+            headers=headers,
+            ssl=verify_ssl,
+            timeout=ClientTimeout(total=20),
+        ) as response:
+            status = response.status
+    return status
+
+
+async def _cleanup_abandoned_export(hass, export_id, auth_url, verify_ssl, frigate_token):
+    """Wait for an abandoned export to finish, then remove only that export."""
+    headers = {"Cookie": f"frigate_token={frigate_token}"}
+    deadline = time.monotonic() + DOWNLOAD_URL_TTL_SECONDS
+
+    try:
+        async with ClientSession(cookie_jar=DummyCookieJar()) as session:
+            while time.monotonic() < deadline:
+                try:
+                    async with session.get(
+                        export_record_url(auth_url, export_id),
+                        headers=headers,
+                        ssl=verify_ssl,
+                        timeout=ClientTimeout(total=20),
+                    ) as response:
+                        if response.status == 404:
+                            # The export may not be visible immediately after creation,
+                            # or it may already have been removed.
+                            await asyncio.sleep(15)
+                            continue
+                        if response.status in (401, 403):
+                            _LOGGER.warning(
+                                "Cannot clean up abandoned Frigate export %s: "
+                                "the Frigate account lacks permission (HTTP %s).",
+                                export_id,
+                                response.status,
+                            )
+                            return
+                        if response.status != 200:
+                            _LOGGER.warning(
+                                "Cannot inspect abandoned Frigate export %s: HTTP %s.",
+                                export_id,
+                                response.status,
+                            )
+                            await asyncio.sleep(30)
+                            continue
+                        exported = await response.json()
+
+                    if not exported.get("in_progress", False):
+                        status = await _delete_frigate_export(
+                            session, auth_url, export_id, headers, verify_ssl
+                        )
+                        if status in (200, 204, 404):
+                            _LOGGER.info(
+                                "Removed abandoned Frigate export %s.", export_id
+                            )
+                        else:
+                            _LOGGER.warning(
+                                "Could not remove abandoned Frigate export %s: "
+                                "Frigate returned HTTP %s. Delete it from Frigate's Exports page.",
+                                export_id,
+                                status,
+                            )
+                        return
+                except (ClientError, TimeoutError, ValueError):
+                    _LOGGER.warning(
+                        "Temporary error while cleaning up abandoned Frigate export %s; will retry.",
+                        export_id,
+                        exc_info=True,
+                    )
+                await asyncio.sleep(15)
+
+        _LOGGER.warning(
+            "Abandoned Frigate export %s was not cleaned up before the cleanup timeout. "
+            "Check Frigate's Exports page.",
+            export_id,
+        )
+    except asyncio.CancelledError:
+        raise
+
+
+def _schedule_export_cleanup(hass, export_id, auth_url, verify_ssl, frigate_token):
+    """Start at most one in-memory cleanup task for an abandoned export."""
+    tasks = hass.data.setdefault("frigate_recording_downloader_cleanup_tasks", {})
+    existing = tasks.get(export_id)
+    if existing is not None and not existing.done():
+        return
+
+    task = hass.async_create_task(
+        _cleanup_abandoned_export(
+            hass, export_id, auth_url, verify_ssl, frigate_token
+        )
+    )
+    tasks[export_id] = task
+    task.add_done_callback(
+        lambda completed: tasks.pop(export_id, None)
+        if tasks.get(export_id) is completed
+        else None
+    )
 
 
 class CamerasView(HomeAssistantView):
@@ -405,9 +519,15 @@ class DownloadTicketView(HomeAssistantView):
             f"{DOWNLOAD_COOKIE_PATH}?{download_query}",
             timedelta(seconds=DOWNLOAD_URL_TTL_SECONDS),
         )
+        cancel_path = async_sign_path(
+            hass,
+            f"{DOWNLOAD_CANCEL_PATH}?{export_query}",
+            timedelta(seconds=DOWNLOAD_URL_TTL_SECONDS),
+        )
         response = self.json(
             {
                 "status_path": status_path,
+                "cancel_path": cancel_path,
                 "download_path": download_path,
                 "expires_in": DOWNLOAD_URL_TTL_SECONDS,
                 "requested_seconds": duration_seconds,
@@ -473,6 +593,9 @@ class ExportStatusView(HomeAssistantView):
                     job_status = str(job.get("status", "")).lower()
                     state = export_job_state(job_status)
                     if state == "failed":
+                        _schedule_export_cleanup(
+                            hass, export_id, auth_url, verify_ssl, frigate_token
+                        )
                         return self.json(
                             {
                                 "status": "failed",
@@ -532,6 +655,33 @@ class ExportStatusView(HomeAssistantView):
                 {"error": "Could not retrieve export status from Frigate. Check the Frigate connection and logs."},
                 status_code=502,
             )
+
+
+class CancelExportView(HomeAssistantView):
+    """Schedule cleanup when the user abandons an in-progress export."""
+
+    url = DOWNLOAD_CANCEL_PATH
+    name = "api:frigate_recording_downloader:cancel_export"
+    requires_auth = True
+
+    async def post(self, request):
+        hass = request.app["hass"]
+        if not is_user_allowed(hass, request["hass_user"]):
+            return self.json({"error": "Administrator access required."}, status_code=403)
+
+        export_id = request.query.get("export_id", "")
+        frigate_token = request.cookies.get(DOWNLOAD_COOKIE_NAME)
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,160}", export_id) or not frigate_token:
+            return self.json({"error": "Invalid or expired export request."}, status_code=400)
+
+        _, auth_url, verify_ssl = get_frigate_settings(hass)
+        _schedule_export_cleanup(
+            hass, export_id, auth_url, verify_ssl, frigate_token
+        )
+        return self.json(
+            {"status": "cleanup_scheduled"},
+            status_code=202,
+        )
 
 
 class StreamDownloadView(HomeAssistantView):
@@ -672,32 +822,34 @@ class StreamDownloadView(HomeAssistantView):
                     # non-fatal for users with camera-only Frigate permissions.
                     if export_ready:
                         try:
-                            async with frigate_session.post(
-                                export_cleanup_url(auth_url),
-                                json={"ids": [export_id]},
-                                headers=headers,
-                                ssl=verify_ssl,
-                                timeout=ClientTimeout(total=20),
-                            ) as cleanup_response:
-                                cleanup_status = cleanup_response.status
-                            if cleanup_status in (404, 405):
-                                # Older Frigate releases exposed single-export
-                                # deletion before the bulk delete endpoint.
-                                async with frigate_session.delete(
-                                    legacy_export_cleanup_url(auth_url, export_id),
-                                    headers=headers,
-                                    ssl=verify_ssl,
-                                    timeout=ClientTimeout(total=20),
-                                ) as legacy_cleanup_response:
-                                    cleanup_status = legacy_cleanup_response.status
-                            if cleanup_status not in (200, 204):
-                                _LOGGER.debug(
-                                    "Frigate export cleanup for %s returned HTTP %s",
+                            cleanup_status = await _delete_frigate_export(
+                                frigate_session, auth_url, export_id, headers, verify_ssl
+                            )
+                            if cleanup_status in (200, 204, 404):
+                                _LOGGER.info(
+                                    "Cleaned up temporary Frigate export %s.", export_id
+                                )
+                            elif cleanup_status in (401, 403):
+                                _LOGGER.warning(
+                                    "Frigate export %s remains on disk: the Frigate account "
+                                    "does not have permission to delete exports (HTTP %s).",
+                                    export_id,
+                                    cleanup_status,
+                                )
+                            else:
+                                _LOGGER.warning(
+                                    "Could not clean up temporary Frigate export %s: "
+                                    "Frigate returned HTTP %s. Check Frigate's Exports page.",
                                     export_id,
                                     cleanup_status,
                                 )
                         except (ClientError, TimeoutError):
-                            _LOGGER.debug("Could not clean up temporary Frigate export %s", export_id, exc_info=True)
+                            _LOGGER.warning(
+                                "Could not clean up temporary Frigate export %s; "
+                                "it may remain on disk.",
+                                export_id,
+                                exc_info=True,
+                            )
         except (ClientError, TimeoutError, ConnectionError, OSError, ValueError):
             _LOGGER.exception(
                 "Frigate MP4 export download failed for %s after sending %s bytes "
