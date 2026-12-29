@@ -12,9 +12,20 @@ The repository currently defines three validation workflows:
 | HACS validation | Runs the HACS integration validation action. |
 | Home Assistant validation | Runs Home Assistant's hassfest action. |
 
-The Python workflow uses Python 3.13. HACS and hassfest are run by GitHub Actions. Check the workflow run attached to the branch or pull request for its actual result.
+The Python workflow uses Python 3.13 and runs the standalone pytest unit suite. The tests use pure Python modules and do not start Home Assistant or Frigate. Test dependencies are listed in `requirements_test.txt`. HACS and hassfest are run by GitHub Actions. Check the workflow run attached to the branch or pull request for its actual result.
 
 A passing workflow means the checks in that workflow passed for that commit. It does not mean every runtime path, Home Assistant version, Frigate version, or browser has been tested.
+
+## Run unit tests locally
+
+From the repository root, install the test dependency and run pytest:
+
+```bash
+python -m pip install -r requirements_test.txt
+python -m pytest -v
+```
+
+These unit tests cover recording interval clipping, overlap/adjacency merging, gaps, stream preference and invalid response data. They do not require a running Home Assistant or Frigate instance.
 
 ## Current verification status
 
@@ -60,6 +71,6 @@ Never put passwords, cookies, download tickets, private IP addresses, camera rec
 
 ## Test reporting
 
-The project does not currently provide a standalone automated pytest suite. Do not describe the integration as fully tested based only on compile, JavaScript syntax, JSON, HACS, or hassfest checks.
+The pytest suite currently covers the pure recording-availability calculation. It does not exercise Home Assistant routes, Frigate authentication, or MP4 streaming. Do not describe the integration as fully tested based only on unit tests, compile, JavaScript syntax, JSON, HACS, or hassfest checks.
 
 When a test fails, create a focused issue with reproducible steps and sanitized evidence. See the [bug report form](https://github.com/TulkasLord/frigate-recording-downloader/issues/new?template=bug_report.yml).
