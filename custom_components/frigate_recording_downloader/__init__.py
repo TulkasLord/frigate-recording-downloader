@@ -9,7 +9,13 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
-from .api import CamerasView, DownloadTicketView, RecordingDatesView, StreamDownloadView
+from .api import (
+    CamerasView,
+    DownloadTicketView,
+    ExportStatusView,
+    RecordingDatesView,
+    StreamDownloadView,
+)
 from .const import get_allow_non_admin_users, get_sidebar_title
 
 DOMAIN = "frigate_recording_downloader"
@@ -33,6 +39,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.http.register_view(CamerasView())
         hass.http.register_view(RecordingDatesView())
         hass.http.register_view(DownloadTicketView())
+        hass.http.register_view(ExportStatusView())
         hass.http.register_view(StreamDownloadView())
 
     state = hass.data[DOMAIN]
