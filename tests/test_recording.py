@@ -19,6 +19,8 @@ recording_helpers = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(recording_helpers)
 available_recording_seconds = recording_helpers.available_recording_seconds
 export_download_url = recording_helpers.export_download_url
+export_job_state = recording_helpers.export_job_state
+download_bytes_match = recording_helpers.download_bytes_match
 
 
 @pytest.mark.parametrize(
@@ -125,3 +127,52 @@ def test_export_download_url(auth_url, video_path, expected):
 def test_export_download_url_rejects_unsafe_paths(video_path):
     with pytest.raises(ValueError):
         export_download_url("https://frigate.example", video_path)
+
+
+
+@pytest.mark.parametrize(
+    ("job_status", "expected"),
+    [
+        ("queued", "running"),
+        ("running", "running"),
+        ("processing", "running"),
+        ("success", "ready"),
+        ("completed", "ready"),
+        ("failed", "failed"),
+        ("cancelled", "failed"),
+        ("canceled", "failed"),
+        (None, "running"),
+        ("", "running"),
+    ],
+)
+def test_export_job_state(job_status, expected):
+    assert export_job_state(job_status) == expected
+
+
+@pytest.mark.parametrize(
+    ("bytes_sent", "expected_bytes", "expected"),
+    [
+        (2_100_000_000, 2_100_000_000, True),
+        (2_099_999_999, 2_100_000_000, False),
+        (0, 1, False),
+        (1024, None, True),
+    ],
+)
+def test_download_bytes_match(bytes_sent, expected_bytes, expected):
+    assert download_bytes_match(bytes_sent, expected_bytes) is expected
+
+
+def test_three_hour_request_reports_discontinuous_recording_coverage():
+    # Simulate the user's real-world case: three hours requested, with
+    # 1h32m of retained footage split across two separate recording intervals.
+    recordings = [
+        {"start_time": 0, "end_time": 3600, "stream_type": "main"},
+        {"start_time": 5400, "end_time": 7320, "stream_type": "main"},
+    ]
+
+    available_seconds, interval_count = available_recording_seconds(
+        recordings, 0, 3 * 60 * 60
+    )
+
+    assert available_seconds == 5520
+    assert interval_count == 2
