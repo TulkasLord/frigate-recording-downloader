@@ -48,6 +48,9 @@ class FrigateRecordingDownloader extends HTMLElement {
         .dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
         .dialog-head h2 { margin:0; }
         .dialog-close { margin:0; padding:5px 9px; background:transparent; color:var(--secondary-text-color); font-size:22px; line-height:1; }
+        .help-links { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+        .help-button { display:inline-block; padding:7px 11px; border:1px solid var(--divider-color); border-radius:7px; color:var(--primary-color); text-decoration:none; font-size:13px; font-weight:500; }
+        .help-button:hover { background:var(--secondary-background-color); }
         .actions { display:flex; gap:10px; justify-content:flex-end; }
         .actions button.secondary { background:var(--secondary-background-color); color:var(--primary-text-color); }
       </style>
@@ -55,6 +58,11 @@ class FrigateRecordingDownloader extends HTMLElement {
         <div class="card">
           <h1>Frigate Recording Download</h1>
           <p>Download a recording from a Frigate camera as an MP4. Original recording speed and audio are retained.</p>
+          <div class="help-links" aria-label="Documentation">
+            <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/user-guide.md" target="_blank" rel="noopener noreferrer">User guide</a>
+            <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/configuration.md" target="_blank" rel="noopener noreferrer">Configuration help</a>
+            <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/security.md" target="_blank" rel="noopener noreferrer">Security &amp; privacy</a>
+          </div>
           <label for="camera">Camera</label>
           <select id="camera"><option>Loading cameras…</option></select>
           <label>Recording date</label>
@@ -101,6 +109,10 @@ class FrigateRecordingDownloader extends HTMLElement {
             <button class="dialog-close" id="close-credentials" type="button" aria-label="Close authentication dialog" title="Close">×</button>
           </div>
           <p>Credentials are used for this download only and are not saved.</p>
+          <div class="help-links" aria-label="Authentication help">
+            <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/user-guide.md#authenticate-and-download" target="_blank" rel="noopener noreferrer">Download help</a>
+            <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/security.md#credentials-and-authentication-token" target="_blank" rel="noopener noreferrer">Credential security</a>
+          </div>
           <label for="username">Username</label>
           <input id="username" autocomplete="username" value="admin" required>
           <label for="password">Password</label>
