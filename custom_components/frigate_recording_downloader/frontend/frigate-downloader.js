@@ -765,10 +765,19 @@ class FrigateRecordingDownloader extends HTMLElement {
       this._setAuthStatus("", "info");
       dialog.close();
 
-      if (data.available_seconds < data.requested_seconds) {
-        this._setStatus(`Only ${this._formatDuration(data.available_seconds)} of recordings are available in the requested ${this._formatDuration(data.requested_seconds)} period. Downloading the available footage.`, "warning");
+      const partialFootage = data.available_seconds < data.requested_seconds;
+      const requestedDuration = this._formatDuration(data.requested_seconds);
+      const availableDuration = this._formatDuration(data.available_seconds);
+      if (partialFootage) {
+        this._setStatus(
+          `SHORTER RECORDING EXPECTED: You requested ${requestedDuration}, but Frigate reports only ${availableDuration} of recordings in that time range. The MP4 may be shorter than requested.`,
+          "warning"
+        );
       } else {
-        this._setStatus("All requested recording time is available. Starting MP4 download…", "success");
+        this._setStatus(
+          `Frigate reports recording coverage for the full requested ${requestedDuration}. The exported MP4 duration will be confirmed by the resulting file.`,
+          "info"
+        );
       }
 
       // Frigate prepares longer recordings as background exports. Show a
@@ -784,7 +793,17 @@ class FrigateRecordingDownloader extends HTMLElement {
       this._exportActive = false;
       this.querySelector("#reopen-export").hidden = true;
       progressDialog.close();
-      this._setStatus("Frigate export is ready. Starting MP4 download…", "success");
+      if (partialFootage) {
+        this._setStatus(
+          `DOWNLOAD STARTED — SHORTER RECORDING: Requested ${requestedDuration}; Frigate reported only ${availableDuration} available. The downloaded MP4 may not cover the full requested period.`,
+          "warning"
+        );
+      } else {
+        this._setStatus(
+          `Frigate export is ready. Starting MP4 download… Requested duration: ${requestedDuration}. Check the downloaded file to confirm its actual duration.`,
+          "success"
+        );
+      }
       window.location.assign(data.download_path);
     } catch (error) {
       passwordInput.value = "";
