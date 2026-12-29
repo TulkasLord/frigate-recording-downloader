@@ -1,10 +1,23 @@
-"""Tests for recording interval availability calculations."""
+"""Tests for recording interval availability without importing Home Assistant."""
+
+import importlib.util
+from pathlib import Path
 
 import pytest
 
-from custom_components.frigate_recording_downloader.recording import (
-    available_recording_seconds,
+
+# Load the pure helper directly: importing the integration package would execute
+# its Home Assistant-dependent __init__.py, which these unit tests do not need.
+MODULE_PATH = (
+    Path(__file__).parents[1]
+    / "custom_components"
+    / "frigate_recording_downloader"
+    / "recording.py"
 )
+SPEC = importlib.util.spec_from_file_location("recording_helpers", MODULE_PATH)
+recording_helpers = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(recording_helpers)
+available_recording_seconds = recording_helpers.available_recording_seconds
 
 
 @pytest.mark.parametrize(
