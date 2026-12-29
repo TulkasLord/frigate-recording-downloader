@@ -41,6 +41,8 @@ Use a descriptive branch name, such as `fix/calendar-date` or `feature/download-
 Run these checks from the repository root before pushing:
 
 ```bash
+python -m pip install -r requirements_test.txt
+python -m pytest -v
 python -m compileall -q custom_components
 node --check custom_components/frigate_recording_downloader/frontend/frigate-downloader.js
 python - <<'PY'
@@ -57,9 +59,9 @@ for path in [
 PY
 ```
 
-These commands match the checks in the Python GitHub Actions workflow. The HACS and Home Assistant hassfest workflows run in GitHub Actions; check their results on your pull request.
+These commands match the checks in the Python GitHub Actions workflow. The pytest suite is pure Python and does not require a running Home Assistant or Frigate instance. The HACS and Home Assistant hassfest workflows run in GitHub Actions; check their results on your pull request.
 
-The project does not currently provide a standalone automated pytest suite. Do not report tests as passing unless you actually ran them. For changes that affect runtime behavior, also test the integration in a Home Assistant test instance when possible and describe the exact scenario you verified.
+The automated pytest suite currently covers recording-availability interval calculations only. Do not report tests as passing unless you actually ran them. For changes that affect runtime behavior, also test the integration in a Home Assistant test instance when possible and describe the exact scenario you verified.
 
 ## Push and open a pull request
 
