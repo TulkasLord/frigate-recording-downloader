@@ -1,30 +1,31 @@
 # Security and privacy
 
-Frigate Recording Downloader handles credentials and video recordings. Treat the Home Assistant instance, Frigate instance, and network between them as trusted infrastructure.
+Frigate Recording Downloader handles Frigate credentials, an authentication token, and video recordings. Treat the Home Assistant instance, Frigate instance, and network between them as trusted infrastructure.
 
-## Credentials
+## Credentials and authentication token
 
 - Frigate credentials are entered by the user for each download.
-- The browser sends the credentials to the authenticated Home Assistant ticket endpoint over the existing Home Assistant connection.
-- The password is used for the Frigate login request and is not persisted by this integration.
-- The integration does not log the password.
-- Frigate's authentication cookie is retained in backend memory for the short-lived download operation; it is not sent to frontend JavaScript.
+- The browser sends the credentials to the Home Assistant-authenticated download-preparation endpoint.
+- The backend uses the password to log in to Frigate. The password is not persisted by this integration and is not logged.
+- The Frigate login is performed with an isolated HTTP client session.
+- After successful login and recording-availability checks, the backend sends the Frigate authentication token to the browser in a short-lived `HttpOnly` cookie.
+- The cookie is not readable by frontend JavaScript. The token is not placed in the download URL or returned in the JSON response body.
 
-Do not reuse or share a download URL or ticket.
+The cookie is scoped to the download endpoint, uses `SameSite=Strict`, and is marked `Secure` when the Home Assistant request uses HTTPS. Its lifetime is five minutes. The integration clears the cookie when the download request completes or fails.
 
-## Download ticket
+## Signed download URL
 
-Native browser navigation/download requests cannot attach Home Assistant's bearer token in the same way as the frontend's authenticated API calls. The integration therefore uses a short-lived capability ticket:
+The integration uses a signed URL on a Home Assistant-authenticated view rather than an unauthenticated, one-use ticket:
 
-1. The frontend submits the requested camera, start time, duration, and Frigate credentials to the Home Assistant-authenticated ticket endpoint.
-2. The backend authenticates to Frigate and checks recording availability.
-3. If footage is available, the backend creates a cryptographically random ticket with a five-minute lifetime.
-4. The ticket is stored server-side with the camera, clip interval, and Frigate authentication cookie.
-5. The browser requests the download URL containing the ticket.
-6. The backend removes the ticket from its store before making the upstream MP4 request. The ticket cannot be reused.
-7. The backend streams the MP4 response to the browser.
+1. The frontend submits the camera, start time, duration, and Frigate credentials to the Home Assistant-authenticated download-preparation endpoint.
+2. The backend validates the request, confirms the camera exists, logs in to Frigate, and checks recording availability.
+3. If footage is available, the backend creates a Home Assistant-signed download URL. The URL contains only the camera and clip time range; it does not contain the Frigate token.
+4. The backend returns the signed URL details and sets the short-lived Frigate authentication token as an `HttpOnly` cookie.
+5. The browser navigates to the signed download URL. The browser sends its normal Home Assistant authentication along with the scoped Frigate cookie.
+6. The download view requires Home Assistant authentication and validates the signed URL. It uses the Frigate cookie to request the MP4 clip.
+7. Home Assistant streams the MP4 response to the browser and clears the Frigate cookie.
 
-The download endpoint does not require Home Assistant authentication because possession of the high-entropy, expiring, one-use ticket is the authorization capability. The ticket is not a general login credential, but anyone who obtains it before use may be able to redeem it. Protect it accordingly.
+The signed URL and Frigate cookie are both short-lived (five minutes). The URL is not a replacement for Home Assistant authentication: the download view still requires an authenticated Home Assistant session and applies the integration's user-access policy. Do not share signed download URLs or expose browser cookies.
 
 ## Network security
 
@@ -47,7 +48,7 @@ Never publish:
 
 - Frigate or Home Assistant passwords.
 - Frigate authentication cookies or session tokens.
-- Download ticket URLs.
+- Signed download URLs.
 - Public or private IP addresses, internal hostnames, or network diagrams that expose your environment.
 - Camera snapshots, recordings, or identifying footage.
 - Configuration files containing secrets or environment-specific information.
@@ -56,4 +57,4 @@ Redact sensitive values before sharing logs or screenshots.
 
 ## Reporting a security issue
 
-Do not publish an unpatched vulnerability or an exploitable ticket/credential disclosure in a public issue. Use GitHub's private vulnerability reporting mechanism if it is enabled for the repository; otherwise contact the repository maintainer privately before disclosing technical details publicly.
+Do not publish an unpatched vulnerability or an exploitable credential/token disclosure in a public issue. Use GitHub's private vulnerability reporting mechanism if it is enabled for the repository; otherwise contact the repository maintainer privately before disclosing technical details.

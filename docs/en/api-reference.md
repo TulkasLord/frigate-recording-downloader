@@ -11,7 +11,7 @@ All paths are relative to the Home Assistant origin.
 | `/api/frigate_recording_downloader/cameras` | GET | Required |
 | `/api/frigate_recording_downloader/recordings` | GET | Required |
 | `/api/frigate_recording_downloader/ticket` | POST | Required |
-| `/api/frigate_recording_downloader/download/{ticket}` | GET | Not required; ticket is the capability |
+| `/api/frigate_recording_downloader/download` | GET | Required; signed URL and Frigate cookie are also required |
 
 ## Camera discovery
 
@@ -61,11 +61,11 @@ For a latest lookup, the response is:
 
 If no latest recording is found, `latest_date` is `null`.
 
-## Create a download ticket
+## Prepare a download
 
 `POST /api/frigate_recording_downloader/ticket`
 
-Requires Home Assistant authentication. The JSON body contains:
+Requires Home Assistant authentication and an allowed integration user. The JSON body contains:
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -75,28 +75,40 @@ Requires Home Assistant authentication. The JSON body contains:
 | `username` | string | Frigate username. |
 | `password` | string | Frigate password. |
 
-On success, the response includes a relative `download_path`, ticket expiry, requested duration, available duration, and recording interval count. The ticket lifetime is 300 seconds.
-
 The endpoint validates the camera, duration, credentials, Frigate login, and recording availability. A future start time or a range with no available recordings is rejected.
 
-Do not log or share the request body or returned ticket path.
+On success, the JSON response includes:
+
+| Field | Description |
+| --- | --- |
+| `download_path` | Relative Home Assistant-signed URL for the MP4 download. It contains the camera and clip time range, not the Frigate token. |
+| `expires_in` | Signed URL lifetime in seconds (300). |
+| `requested_seconds` | Requested clip duration. |
+| `available_seconds` | Duration for which recording footage is available. |
+| `recording_intervals` | Number of available recording intervals. |
+
+The response also sets the Frigate authentication token in a short-lived `HttpOnly` cookie named `frigate_recording_downloader_auth`. The cookie is scoped to `/api/frigate_recording_downloader/download`, has a five-minute lifetime, and is not readable by frontend JavaScript. The Frigate token is not included in the JSON response or URL.
+
+Do not log or share the request body, returned signed URL, or browser cookies.
 
 ## Download MP4
 
-`GET /api/frigate_recording_downloader/download/{ticket}`
+`GET /api/frigate_recording_downloader/download`
 
-This endpoint does not require Home Assistant bearer authentication. The random ticket is the authorization capability. A ticket:
+The frontend uses the signed `download_path` returned by the preparation endpoint. The request must include:
 
-- Is generated using a cryptographically secure random token.
-- Expires after five minutes.
-- Is removed from server-side storage before the upstream clip request.
-- Can be redeemed only once.
+- A valid Home Assistant authenticated session.
+- The unexpired Home Assistant URL signature.
+- The Frigate authentication cookie set by the preparation response.
+- The signed query parameters for `camera`, `start`, and `end`.
 
-On success, the endpoint streams `video/mp4` from Frigate and sets attachment and no-store response headers. An invalid, expired, or previously used ticket returns HTTP 404.
+The download view also applies the integration's configured user-access policy. The signed URL is valid for five minutes and is not a substitute for Home Assistant authentication. The Frigate token is sent in the cookie, not in the URL.
+
+On success, the endpoint streams `video/mp4` from Frigate and sets attachment and no-store response headers. The Frigate cookie is cleared in the response. Invalid request parameters or a missing/expired cookie are rejected; upstream Frigate failures are returned as gateway errors.
 
 ## Error handling
 
-The integration returns JSON error objects from its authenticated API endpoints where applicable. Depending on the failure stage, clients may see validation errors (400), authentication errors (401), missing recordings (404), or upstream/service errors (502). The ticketed streaming endpoint returns plain-text errors for some failures.
+The integration returns JSON error objects from its authenticated API endpoints where applicable. Depending on the failure stage, clients may see validation errors (400), authentication or authorization errors (401/403), missing recordings (404), or upstream/service errors (502). The streaming endpoint returns plain-text errors for some failures.
 
 ## Compatibility warning
 
