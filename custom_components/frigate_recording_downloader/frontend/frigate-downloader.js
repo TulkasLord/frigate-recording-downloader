@@ -64,7 +64,7 @@ class FrigateRecordingDownloader extends HTMLElement {
         .help-tip summary::-webkit-details-marker { display:none; }
         .help-tip summary ha-icon { --mdc-icon-size:17px; }
         .help-tip .tooltip { position:absolute; z-index:5; left:0; top:calc(100% + 7px); width:min(260px, calc(100vw - 80px)); padding:10px 12px; border:1px solid var(--divider-color); border-radius:8px; background:var(--card-background-color); color:var(--primary-text-color); box-shadow:0 4px 16px #0004; font-size:12px; font-weight:400; line-height:1.45; }
-        .help-tip[open] .tooltip { display:block; }
+        .help-tip[open] .tooltip, .help-tip:hover .tooltip, .help-tip:focus-within .tooltip { display:block; }
         .help-dialog { max-width:460px; }
         .help-dialog .help-links { display:grid; grid-template-columns:1fr; }
         .help-dialog .help-button { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 12px; }
