@@ -1,0 +1,127 @@
+name: Prepare release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Release type recommended by maintainers and approved by the owner"
+        required: true
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# Prevent overlapping release preparations. A second dispatch waits rather
+# than racing to calculate the next version from the same tag.
+concurrency:
+  group: release-preparation
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Propose the next manifest version
+    runs-on: ubuntu-latest
+    environment: release-authorization
+    steps:
+      - name: Check out repository and tags
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Calculate next SemVer version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          manifest_path = Path(
+              "custom_components/frigate_recording_downloader/manifest.json"
+          )
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          current = manifest.get("version", "")
+          pattern = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
+
+          def parse(value):
+              match = pattern.fullmatch(value)
+              if not match:
+                  raise SystemExit(
+                      f"Unsupported stable version '{value}'. Expected MAJOR.MINOR.PATCH."
+                  )
+              return tuple(map(int, match.groups()))
+
+          tags = subprocess.check_output(
+              ["git", "tag", "--list", "v[0-9]*"], text=True
+          ).splitlines()
+          stable = []
+          for tag in tags:
+              candidate = tag.removeprefix("v")
+              if pattern.fullmatch(candidate):
+                  stable.append((parse(candidate), candidate))
+
+          if not stable:
+              raise SystemExit("No stable vMAJOR.MINOR.PATCH tag exists; stop for manual review.")
+
+          latest_tuple, latest = max(stable)
+          current_tuple = parse(current)
+          if current_tuple != latest_tuple:
+              raise SystemExit(
+                  f"Manifest version ({current}) does not match latest stable tag (v{latest}). "
+                  "Resolve the mismatch before preparing another release."
+              )
+
+          bump = os.environ["BUMP"]
+          major, minor, patch = latest_tuple
+          if bump == "patch":
+              patch += 1
+          elif bump == "minor":
+              minor += 1
+              patch = 0
+          elif bump == "major":
+              major += 1
+              minor = patch = 0
+          else:
+              raise SystemExit(f"Invalid release type: {bump}")
+
+          next_version = f"{major}.{minor}.{patch}"
+          manifest["version"] = next_version
+          manifest_path.write_text(
+              json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+          )
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"version={next_version}\n")
+          print(f"Prepared manifest version {next_version} from v{latest} ({bump}).")
+          PY
+
+      - name: Open or update the release-version pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: automation/release-version
+          delete-branch: true
+          commit-message: "chore(release): prepare v${{ steps.version.outputs.version }}"
+          title: "chore(release): prepare v${{ steps.version.outputs.version }}"
+          body: |
+            ## Release version proposal
+
+            This pull request updates only the Home Assistant integration manifest version.
+
+            - Proposed version: **${{ steps.version.outputs.version }}**
+            - Release type: **${{ inputs.bump }}**
+            - Created by the owner-authorized release preparation workflow.
+
+            Review the changes and required CI checks. Merging this PR updates the manifest;
+            a separate workflow then creates the matching `v` tag on the merge commit.
+
+            This PR does not publish a GitHub Release.
+          add-paths: custom_components/frigate_recording_downloader/manifest.json
