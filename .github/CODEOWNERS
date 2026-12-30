@@ -1,0 +1,10 @@
+# The repository owner is the required code owner for release-critical policy,
+# automation, and the Home Assistant integration version.
+# Enable "Require review from Code Owners" in the main branch protection rule.
+
+* @TulkasLord
+/.github/ @TulkasLord
+/.github/CODEOWNERS @TulkasLord
+/GOVERNANCE.md @TulkasLord
+/docs/VERSIONING.md @TulkasLord
+/custom_components/frigate_recording_downloader/manifest.json @TulkasLord
