@@ -13,11 +13,11 @@ on:
           - major
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  pull-requests: read
 
-# Prevent overlapping release preparations. A second dispatch waits rather
-# than racing to calculate the next version from the same tag.
+# Prevent overlapping release preparations. GitHub keeps one running and one
+# pending run per group; a newer pending dispatch can replace an older one.
 concurrency:
   group: release-preparation
   cancel-in-progress: false
@@ -27,6 +27,9 @@ jobs:
     name: Propose the next manifest version
     runs-on: ubuntu-latest
     environment: release-authorization
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Check out repository and tags
         uses: actions/checkout@v7
@@ -106,7 +109,9 @@ jobs:
       - name: Open or update the release-version pull request
         uses: peter-evans/create-pull-request@v7
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          # A fine-grained PAT is used so the resulting PR triggers the normal
+          # pull_request CI workflows. GITHUB_TOKEN-created PRs do not.
+          token: ${{ secrets.RELEASE_AUTOMATION_TOKEN }}
           branch: automation/release-version
           delete-branch: true
           commit-message: "chore(release): prepare v${{ steps.version.outputs.version }}"
