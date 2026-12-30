@@ -1,9 +1,6 @@
-# The repository owner is the required code owner for release-critical policy,
-# automation, and the Home Assistant integration version.
-# Enable "Require review from Code Owners" in the main branch protection rule.
-
-* @TulkasLord
-/.github/ @TulkasLord
+# Only release-critical policy and automation require the repository owner's
+# code-owner review. Release Managers can review and approve ordinary code PRs.
+/.github/workflows/ @TulkasLord
 /.github/CODEOWNERS @TulkasLord
 /GOVERNANCE.md @TulkasLord
 /docs/VERSIONING.md @TulkasLord
