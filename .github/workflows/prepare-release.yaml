@@ -64,7 +64,7 @@ jobs:
           )
           manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
           current = manifest.get("version", "")
-          pattern = re.compile(r"^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$")
+          pattern = re.compile(r"^(0|[1-9]\d*)\\.(0|[1-9]\d*)\\.(0|[1-9]\d*)$")
 
           def parse(value):
               match = pattern.fullmatch(value)
@@ -110,10 +110,10 @@ jobs:
           next_version = f"{major}.{minor}.{patch}"
           manifest["version"] = next_version
           manifest_path.write_text(
-              json.dumps(manifest, indent=2) + "\\n", encoding="utf-8"
+              json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
           )
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"version={next_version}\\n")
+              output.write(f"version={next_version}\n")
           print(f"Prepared manifest version {next_version} from v{latest} ({bump}).")
           PY
 
