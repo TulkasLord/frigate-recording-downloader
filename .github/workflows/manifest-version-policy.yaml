@@ -1,0 +1,39 @@
+name: Manifest version policy
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  protect-manifest-version:
+    name: Protect integration manifest version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check whether the manifest changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_HEAD: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          files="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --paginate --jq '.[].filename')"
+          if ! grep -Fxq 'custom_components/frigate_recording_downloader/manifest.json' <<< "${files}"; then
+            echo "Manifest version unchanged; policy check passed."
+            exit 0
+          fi
+
+          if [[ "${PR_AUTHOR}" != "TulkasLord" || "${PR_HEAD}" != "automation/release-version" ]]; then
+            echo "::error::Only the owner-created automation/release-version PR may change the integration manifest version."
+            exit 1
+          fi
+
+          if [[ "${files}" != "custom_components/frigate_recording_downloader/manifest.json" ]]; then
+            echo "::error::The release-version PR must change only manifest.json."
+            exit 1
+          fi
+
+          echo "Owner-created release version proposal verified."
