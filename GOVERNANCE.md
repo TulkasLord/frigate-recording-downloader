@@ -5,7 +5,7 @@
 This repository is maintained by its owner, `@TulkasLord`.
 
 - **Contributors** may propose code, documentation, tests, and bug fixes through pull requests.
-- **Release Managers** are collaborators designated by the repository owner. They may review changes, recommend whether a release is appropriate, propose PATCH / MINOR / MAJOR, and prepare release notes.
+- **Release Managers** are collaborators designated by the repository owner. They may review and approve ordinary code changes, recommend whether a release is appropriate, propose PATCH / MINOR / MAJOR, and prepare release notes.
 - **Repository owner** has the sole authority to approve and authorize a release.
 - **GitHub Actions** performs the mechanical version and tag tasks after the required owner authorization and repository protections are in place.
 
@@ -15,11 +15,12 @@ Being a Release Manager does not grant release-authorization authority. A recomm
 
 1. Contributions are submitted as pull requests against `main`.
 2. Automated checks must pass before a pull request is merged.
-3. The repository owner reviews and approves changes to governance, GitHub Actions workflows, CODEOWNERS, release scripts, and the integration manifest version.
-4. Release Managers may recommend a release type and provide release notes. The owner makes the final decision.
-5. Only the repository owner may authorize the release-preparation workflow through the protected `release-authorization` GitHub Environment.
-6. A release version is proposed in a dedicated pull request. Merging that pull request is a separate review/merge decision; after it is merged, automation creates the matching version tag on that merge commit.
-7. The repository owner creates and publishes the GitHub Release using the already-created tag.
+3. Release Managers may review and approve ordinary code PRs.
+4. The repository owner must review and approve changes to governance, GitHub Actions workflows, CODEOWNERS, release scripts, and the integration manifest version.
+5. Release Managers may recommend a release type and provide release notes. The owner makes the final decision.
+6. Only the repository owner may authorize the release-preparation workflow through the protected `release-authorization` GitHub Environment.
+7. A release version is proposed in a dedicated pull request. Merging that pull request is a separate review/merge decision; after it is merged, automation creates the matching version tag on that merge commit.
+8. The repository owner creates and publishes the GitHub Release using the already-created tag.
 
 There is no voting requirement, quorum, or consensus file. If reviewers disagree, the repository owner makes the final project decision.
 
@@ -37,7 +38,7 @@ On the `main` branch, configure a branch protection rule (or equivalent ruleset)
 - Do not allow force pushes or branch deletion.
 - Do not grant routine contributors bypass permission.
 
-The committed `.github/CODEOWNERS` file assigns the owner as code owner for all files. This deliberately means the owner reviews every PR under this initial single-owner governance model. Release Managers can still review and comment, but cannot replace the owner's required review.
+The committed `.github/CODEOWNERS` file assigns the owner as code owner only for release-critical files and policy. This allows Release Managers to review and approve ordinary code PRs while reserving the release controls for the owner.
 
 Create a GitHub Environment named `release-authorization` under **Settings → Environments**:
 
