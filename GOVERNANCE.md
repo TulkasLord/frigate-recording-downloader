@@ -43,10 +43,12 @@ The committed `.github/CODEOWNERS` file assigns the owner as code owner only for
 Create a GitHub Environment named `release-authorization` under **Settings → Environments**:
 
 - Add `@TulkasLord` as the required reviewer.
-- Enable prevention of self-review if GitHub offers that setting for the environment.
+- Leave prevention of self-review disabled so the owner can authorize a run they personally dispatch.
 - Do not add Release Managers as required reviewers.
 
 The release-preparation workflow pauses at this environment. A workflow dispatch or Release Manager recommendation alone cannot pass the environment approval gate.
+
+Create a fine-grained personal access token for this repository and save it as the Actions secret `RELEASE_AUTOMATION_TOKEN`. Grant only **Contents: Read and write** and **Pull requests: Read and write**. This token is used only to create/update the release-version PR. It is needed because PRs created with the default `GITHUB_TOKEN` do not trigger the normal pull-request CI workflows. Keep this token private and rotate it if exposed.
 
 GitHub plan and repository settings can affect which protection options are available. Verify the actual settings in this public repository before relying on them. If a required setting is unavailable, do not treat the corresponding protection as enforced.
 
