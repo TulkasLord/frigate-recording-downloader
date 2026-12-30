@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: read
 
 concurrency:
   group: stable-release-tag
@@ -25,17 +26,25 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
 
-      - name: Validate and create the tag
+      - name: Verify this commit came from the owner-created release PR
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUSHED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          prs="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${PUSHED_SHA}/pulls" --jq '.[] | select(.base.ref == "main" and .head.ref == "automation/release-version" and .user.login == "TulkasLord") | .number')"
+          if [[ -z "${prs}" ]]; then
+            echo "::error::This manifest change did not come from the owner-created release-version PR. No tag will be created."
+            exit 1
+          fi
+
+      - name: Validate and create the tag
+        env:
           PUSHED_SHA: ${{ github.sha }}
           BEFORE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
 
-          # Only tag a commit whose first-parent change is exclusively the
-          # integration manifest. This prevents a later unrelated push from
-          # accidentally receiving the pending release tag.
           changed_files="$(git diff --name-only "${BEFORE_SHA}" "${PUSHED_SHA}")"
           if [[ "${changed_files}" != "custom_components/frigate_recording_downloader/manifest.json" ]]; then
             echo "::error::The push changed files beyond the integration manifest. No tag was created."
