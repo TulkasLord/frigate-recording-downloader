@@ -35,7 +35,7 @@ Passing automated checks confirms only the checks that were run. It does not est
 - Supports preset durations from 5 minutes to 2 hours and custom durations from 1 minute to 24 hours.
 - Checks recording availability before creating the download.
 - Downloads available footage when only part of the requested interval exists and reports the shorter available duration.
-- Asks Frigate to prepare an MP4 export for the available recording interval.
+- Asks Frigate to prepare an MP4 export for the selected time window after confirming that recording footage is available.
 - Shows export preparation progress and allows the user to cancel while Frigate is preparing the export.
 - Streams the completed MP4 through Home Assistant to the browser rather than buffering the complete file in frontend JavaScript.
 - Attempts to remove the temporary Frigate export after download, and cleans up abandoned or older downloader-created exports when possible.
