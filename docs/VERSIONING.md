@@ -60,16 +60,20 @@ Prerelease versions have lower version precedence than the final version. For ex
 
 A new development or beta build should receive a new prerelease number rather than reusing an existing version.
 
-## How releases are published
+## Automated stable release process
 
-- Changes are developed and tested before a release is published.
-- GitHub Actions runs the project's automated checks.
-- A release is published intentionally after its validation is complete.
-- The Git tag uses a `v` prefix (for example, `v1.2.3`).
-- The version in Home Assistant's `manifest.json` must match the release version, without the `v` prefix (for example, `1.2.3`).
-- Prerelease builds are clearly marked as prereleases on GitHub.
+A stable release is prepared only when the repository owner authorizes it.
 
-A successful CI run does not automatically mean a version has been released.
+1. Release Managers review the changes and recommend PATCH, MINOR, or MAJOR, with a proposed release summary.
+2. The owner starts **Actions → Prepare release** and selects the approved release type.
+3. GitHub pauses the workflow at the protected `release-authorization` Environment. Only the owner is configured as its required reviewer.
+4. After owner approval, the workflow reads the latest stable `vMAJOR.MINOR.PATCH` tag and confirms that it matches the current manifest version.
+5. The workflow calculates the next SemVer version and opens or updates a PR that changes only `custom_components/frigate_recording_downloader/manifest.json`.
+6. CI runs on that PR. The owner reviews the version change and merges it when satisfied.
+7. When the manifest-only change reaches `main`, GitHub Actions creates the matching `vMAJOR.MINOR.PATCH` tag on that exact pushed commit. It refuses to overwrite an existing tag or create a non-increasing version.
+8. The owner drafts and publishes the GitHub Release using the tag that automation already created.
+
+Merging ordinary feature or bug-fix PRs does not change the version. Preparing a release does not itself publish a GitHub Release. The version in the manifest must match the Git tag without its leading `v`.
 
 ## Why this project uses SemVer
 
