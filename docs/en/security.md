@@ -19,7 +19,7 @@ The integration uses Home Assistant-signed URLs for export status, cancellation,
 
 1. The frontend submits the camera, start time, duration, and Frigate credentials to the Home Assistant-authenticated preparation endpoint.
 2. The backend validates the request, confirms the camera exists, logs in to Frigate, and checks recording availability.
-3. If footage is available, the backend asks Frigate to create an MP4 export from the available recording interval.
+3. If footage is available, the backend uses recording-segment checks to determine how much of the requested interval is available, then asks Frigate to create an MP4 export for the requested time window, bounded by the current time.
 4. The backend returns signed status, cancellation, and download paths. The paths contain the export identifier and, for download, the camera and start time. They do not contain the Frigate token.
 5. The backend sets the Frigate authentication token in a scoped `HttpOnly` cookie. The browser polls the signed status path while Frigate prepares the export.
 6. When the export is ready, the browser navigates to the signed download path. The download view requires Home Assistant authentication, validates the signature, and uses the Frigate cookie to retrieve the exported MP4.

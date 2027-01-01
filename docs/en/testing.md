@@ -12,7 +12,7 @@ The repository currently defines three validation workflows:
 | HACS validation | Runs the HACS integration validation action. |
 | Home Assistant validation | Runs Home Assistant's hassfest action. |
 
-The Python workflow uses Python 3.13 and runs the standalone pytest unit suite. The tests use pure Python modules and do not start Home Assistant or Frigate. Test dependencies are listed in `requirements_test.txt`. HACS and hassfest are run by GitHub Actions. Check the workflow run attached to the branch or pull request for its actual result.
+The Python workflow tests Python 3.13 and 3.14 and runs the standalone pytest unit suite. The tests use pure Python modules and do not start Home Assistant or Frigate. Test dependencies are listed in `requirements_test.txt`. HACS and hassfest are run by GitHub Actions. Check the workflow run attached to the branch or pull request for its actual result.
 
 A passing workflow means the checks in that workflow passed for that commit. It does not mean every runtime path, Home Assistant version, Frigate version, or browser has been tested.
 
