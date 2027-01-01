@@ -22,7 +22,7 @@ The Home Assistant sidebar opens the Frigate Download panel. The integration's s
 
 *Integration settings.*
 
-The direct Frigate MP4 endpoint and Frigate login flow have been verified against Frigate 0.17.1 with a 60-second sample. Variable-duration downloads, recording-availability checks, and a recording-aware calendar are implemented. The integration has also been exercised on a Home Assistant Container installation. Broader compatibility and end-to-end testing remain necessary.
+The Frigate login and MP4 export/download workflow have been verified against Frigate 0.17.1 with a 60-second sample. The integration asks Frigate to prepare a temporary export, monitors its status, and streams the completed MP4 through Home Assistant. Variable-duration downloads, recording-availability checks, and a recording-aware calendar are implemented. The integration has also been exercised on a Home Assistant Container installation. Broader compatibility and end-to-end testing remain necessary.
 
 Passing automated checks confirms only the checks that were run. It does not establish production readiness or compatibility with every Home Assistant, Frigate, browser, or deployment configuration.
 
@@ -35,8 +35,10 @@ Passing automated checks confirms only the checks that were run. It does not est
 - Supports preset durations from 5 minutes to 2 hours and custom durations from 1 minute to 24 hours.
 - Checks recording availability before creating the download.
 - Downloads available footage when only part of the requested interval exists and reports the shorter available duration.
-- Downloads MP4 through Frigate's direct clip endpoint, preserving the source recording's speed and audio.
-- Streams the MP4 through Home Assistant to the browser rather than buffering the complete file in frontend JavaScript.
+- Asks Frigate to prepare an MP4 export for the available recording interval.
+- Shows export preparation progress and allows the user to cancel while Frigate is preparing the export.
+- Streams the completed MP4 through Home Assistant to the browser rather than buffering the complete file in frontend JavaScript.
+- Attempts to remove the temporary Frigate export after download, and cleans up abandoned or older downloader-created exports when possible.
 
 Frigate credentials are requested for each download and are not saved by this integration. See [Security and privacy](security.md).
 
@@ -46,7 +48,7 @@ Frigate credentials are requested for each download and are not saved by this in
 - A reachable Frigate instance.
 - Network connectivity from the Home Assistant backend to both configured Frigate base URLs.
 - A Frigate account that can authenticate and access the requested recordings.
-- Home Assistant administrator access to configure and open the panel.
+- Home Assistant administrator access to install and configure the integration. By default, the panel is administrator-only; an option can explicitly allow authenticated non-administrator users.
 
 See [Installation](installation.md) and [Configuration and networking](configuration.md) before setup.
 
@@ -73,7 +75,7 @@ See [Installation](installation.md) and [Configuration and networking](configura
 ## Important limitations
 
 - Only one integration instance is supported.
-- The panel requires a Home Assistant administrator.
+- By default, the panel is administrator-only. The integration options can explicitly allow authenticated non-administrator users.
 - The integration is listed in the official HACS default catalog. On Home Assistant 2026.11 and newer, find it in Marketplace; on earlier supported versions, find it in HACS.
 - Compatibility outside the environments explicitly tested by maintainers should be treated as unverified.
 
