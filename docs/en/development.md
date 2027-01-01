@@ -67,10 +67,10 @@ These checks correspond to the current Python GitHub Actions workflow. HACS vali
 
 - Keep the implementation consistent with Home Assistant's integration conventions.
 - Preserve the separation between internal and authenticated Frigate endpoints.
-- Keep Frigate credentials and authentication cookies on the backend.
+- Keep Frigate passwords out of persistent storage and logs. Deliver the Frigate token only in a scoped `HttpOnly` cookie.
 - Do not log passwords, cookies, download tickets, or sensitive URLs.
 - Validate and normalize all user-supplied values at the backend boundary.
-- Treat the download ticket as a sensitive bearer capability: short lifetime, one use, high entropy.
+- Treat signed status, cancellation, and download URLs as sensitive bearer capabilities. Keep their lifetime bounded and require Home Assistant authentication on every endpoint.
 - Stream MP4 data instead of loading the complete recording into browser memory.
 - Avoid adding a new listening port or modifying unrelated Home Assistant integrations.
 - Keep frontend behavior accessible and provide useful error messages.
