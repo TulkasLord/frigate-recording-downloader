@@ -1,12 +1,13 @@
 # Development guide
 
-This guide is for contributors changing the integration. Read the repository's [Contributing guide](../../CONTRIBUTING.md) before starting work.
+This guide is for contributors changing the integration. Read the repository's [Contributing guide](../../CONTRIBUTING.md) before starting work. Maintainers responsible for repository settings and releases should also read the [maintainer documentation](../maintainers/README.md), especially the [release automation guide](../maintainers/release-automation.md).
 
 ## Repository layout
 
 ```text
 .
 ├── .github/
+│   ├── CODEOWNERS
 │   ├── ISSUE_TEMPLATE/
 │   └── workflows/
 ├── custom_components/
@@ -20,9 +21,11 @@ This guide is for contributors changing the integration. Read the repository's [
 │       ├── manifest.json
 │       └── strings.json
 ├── docs/
-│   ├── en/
+│   ├── en/                 # User and developer manual
+│   ├── maintainers/        # Governance and release engineering guides
 │   └── VERSIONING.md
 ├── CONTRIBUTING.md
+├── GOVERNANCE.md
 ├── LICENSE
 └── README.md
 ```
@@ -31,7 +34,7 @@ This guide is for contributors changing the integration. Read the repository's [
 
 The integration is a Home Assistant custom integration. For meaningful runtime changes, use a disposable Home Assistant test instance connected to a Frigate test instance with non-sensitive sample footage and test credentials.
 
-The repository's automated Python workflow currently uses Python 3.13 and runs syntax/metadata checks. It does not install Home Assistant or Frigate and does not provide full end-to-end coverage.
+The repository's automated Python workflow currently runs on Python 3.13 and 3.14. It runs unit tests and syntax/metadata checks; it does not install Home Assistant or Frigate and does not provide full end-to-end coverage.
 
 For frontend changes, use a browser with developer tools and inspect both the browser console and Home Assistant logs.
 
@@ -40,6 +43,8 @@ For frontend changes, use a browser with developer tools and inspect both the br
 Run the following from the repository root:
 
 ```bash
+python -m pip install -r requirements_test.txt
+python -m pytest -v
 python -m compileall -q custom_components
 node --check custom_components/frigate_recording_downloader/frontend/frigate-downloader.js
 python - <<'PY'
@@ -56,7 +61,7 @@ for path in [
 PY
 ```
 
-These checks correspond to the current Python GitHub Actions workflow.
+These checks correspond to the current Python GitHub Actions workflow. HACS validation and Home Assistant hassfest run separately in GitHub Actions.
 
 ## Change guidelines
 
@@ -80,4 +85,4 @@ Use the fork-and-pull-request workflow described in [CONTRIBUTING.md](../../CONT
 - The exact automated checks and manual tests run.
 - Known limitations or compatibility gaps.
 
-Do not claim a runtime scenario is verified unless it was actually tested.
+Business acceptance criteria should come from the issue owner or stakeholder. Developers should not invent missing user/business requirements; ask for clarification and report what remains unverified. Do not claim a runtime scenario is verified unless it was actually tested.
