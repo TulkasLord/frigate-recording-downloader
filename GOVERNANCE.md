@@ -16,7 +16,7 @@ Being a Release Manager does not grant release-authorization authority. A recomm
 1. Contributions are submitted as pull requests against `main`.
 2. Automated checks must pass before a pull request is merged.
 3. Release Managers may review and approve ordinary code PRs, including the generated version PR after the owner has authorized its preparation.
-4. The repository owner must review and approve changes to governance, GitHub Actions workflows, CODEOWNERS, release scripts, and release policy.
+4. Changes to governance, GitHub Actions workflows, CODEOWNERS, release scripts, and release policy require approval from a designated Release Manager as Code Owner. The repository owner retains the final decision to merge.
 5. Release Managers may recommend a release type and provide release notes. The owner makes the final decision.
 6. Only the repository owner may authorize release preparation through the protected `release-authorization` GitHub Environment.
 7. The owner-authorized workflow creates a dedicated version PR. A Release Manager may review that PR because it is created using the owner's token and the owner cannot approve their own PR. The owner makes the merge decision.
@@ -39,7 +39,7 @@ On the `main` branch, configure a branch protection rule (or equivalent ruleset)
 - Do not allow force pushes or branch deletion.
 - Do not grant routine contributors bypass permission. The repository owner retains administrative control.
 
-The committed `.github/CODEOWNERS` file assigns the owner as code owner for release-critical policy and automation. It intentionally does not assign the manifest to the owner: the generated version PR is authored by the owner, and GitHub does not allow an author to approve their own PR. The owner-only Environment gate authorizes that PR's creation; a Release Manager can review it, and the owner decides whether to merge it.
+The committed `.github/CODEOWNERS` file assigns designated Release Managers as Code Owners for release-critical policy and automation. This provides independent review of changes to those paths. The repository owner retains final merge authority. The generated version PR is authored by the owner's token, so a Release Manager can review it while the owner makes the merge decision. Separately, the owner-only `release-authorization` Environment gate controls whether release preparation may proceed.
 
 Create a GitHub Environment named `release-authorization` under **Settings → Environments**:
 
@@ -61,4 +61,4 @@ Routine feature and bug-fix PRs must not increment the version. A PR that change
 
 ## Changes to this policy
 
-Changes to this file, `.github/CODEOWNERS`, release workflows, or release-critical scripts require the repository owner's code-owner review.
+Changes to this file, `.github/CODEOWNERS`, release workflows, or release-critical scripts require designated Release Manager Code Owner approval. The repository owner retains the final merge decision.
