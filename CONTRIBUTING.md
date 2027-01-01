@@ -2,14 +2,23 @@
 
 Thank you for considering a contribution to Frigate Recording Downloader!
 
-The project uses a simple fork-and-pull-request workflow. The official repository has one integration branch: `main`. Please do not expect to push directly to it.
+The project uses a fork-and-pull-request workflow. The official repository has one integration branch: `main`. Please do not expect to push directly to it.
 
 ## Before you start
 
-1. Check the existing issues and pull requests to see whether the work is already being discussed.
-2. For a significant change, open an issue first so the approach can be discussed before you spend time implementing it.
+1. Check existing issues and pull requests to see whether the work is already being discussed.
+2. For a significant change, open an issue first so the approach can be discussed before implementation.
 3. Keep changes focused. Avoid unrelated formatting or cleanup in a bug-fix or feature PR.
 4. Never include private IP addresses, credentials, authentication tokens, camera footage, or personal/environment-specific configuration in commits, screenshots, or issue reports.
+5. Read [Project Governance](GOVERNANCE.md) and the [Versioning policy](docs/VERSIONING.md). Release-critical files have additional Code Owner review requirements.
+
+## Roles and acceptance criteria
+
+Developers are responsible for understanding the technical change, implementing it, adding appropriate code-level tests, and reporting the exact validation they performed.
+
+Business or user acceptance criteria should be defined by the issue author, product owner, business analyst, or stakeholder responsible for the user outcome. A developer should not invent missing business requirements. If acceptance criteria are absent or unclear, ask the issue owner for clarification and identify what remains unverified in the PR.
+
+A passing CI run demonstrates only the technical checks that the workflows actually execute. It does not automatically mean a user-facing requirement has been accepted or that the change is production-ready.
 
 ## Fork and create a branch
 
@@ -59,9 +68,11 @@ for path in [
 PY
 ```
 
-These commands match the checks in the Python GitHub Actions workflow. The pytest suite is pure Python and does not require a running Home Assistant or Frigate instance. The HACS and Home Assistant hassfest workflows run in GitHub Actions; check their results on your pull request.
+These commands correspond to the Python GitHub Actions workflow. The pytest suite is pure Python and does not require a running Home Assistant or Frigate instance. The current automated pytest suite covers recording-availability interval calculations only. The HACS and Home Assistant hassfest workflows run in GitHub Actions; check their results on your pull request.
 
-The automated pytest suite currently covers recording-availability interval calculations only. Do not report tests as passing unless you actually ran them. For changes that affect runtime behavior, also test the integration in a Home Assistant test instance when possible and describe the exact scenario you verified.
+For runtime behavior changes, test in a disposable Home Assistant instance connected to a Frigate test instance when possible. Describe the exact scenario, environment, and outcome. Do not claim an end-to-end scenario was verified unless it was actually tested.
+
+See [Testing and validation](docs/en/testing.md) for the scope and limitations of the automated checks.
 
 ## Push and open a pull request
 
@@ -91,9 +102,11 @@ Only rebase your own contribution branch. Do not force-push to the official repo
 
 - Explain the problem and why the change is needed.
 - Describe the implementation and any user-visible behavior changes.
-- List the validation commands and manual tests you actually performed.
+- Reference the issue or acceptance criteria when available; identify missing or unverified business acceptance separately.
+- List the validation commands and manual tests you actually performed, with results.
 - Include screenshots only when they help explain a frontend change; remove private information first.
 - Keep the PR focused and ready for review.
 - Be open to requested changes and discussion.
+- Do not change the manifest version in an ordinary feature or bug-fix PR. Stable version changes are handled by the owner-authorized release process.
 
 All contributions are reviewed before they are merged into the official `main` branch. Opening a PR does not guarantee acceptance.
