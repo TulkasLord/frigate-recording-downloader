@@ -59,9 +59,13 @@ See [latest releases](https://github.com/TulkasLord/frigate-recording-downloader
 
 ## Documentation
 
-The README is intentionally a short introduction. The detailed manual is available in the [GitHub Wiki](https://github.com/TulkasLord/frigate-recording-downloader/wiki). The reviewed Markdown source is also versioned with the code in [docs/README.md](docs/README.md).
+The [documentation index](docs/README.md) organizes the complete, version-controlled documentation:
 
-The manual covers installation, configuration and networking, usage, troubleshooting, security and privacy, architecture, API reference, development, testing, and translations.
+- **Home Assistant users:** [installation](docs/en/installation.md), [configuration](docs/en/configuration.md), [user guide](docs/en/user-guide.md), [troubleshooting](docs/en/troubleshooting.md), and [security](docs/en/security.md).
+- **Developers:** [development guide](docs/en/development.md), [testing and validation](docs/en/testing.md), [architecture](docs/en/architecture.md), and [contributing](CONTRIBUTING.md).
+- **Maintainers:** [governance](GOVERNANCE.md), [versioning and release procedure](docs/VERSIONING.md), and the detailed [GitHub Actions release automation guide](docs/maintainers/release-automation.md).
+
+The repository is the source of truth. The GitHub Wiki and project website are publication surfaces; keep separately maintained copies synchronized with the reviewed documentation here.
 
 ## Compatibility and security notes
 
@@ -75,7 +79,7 @@ Automated validation passing does not, by itself, establish production readiness
 
 ## Contributing
 
-Bug reports and contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [versioning policy](docs/VERSIONING.md) before submitting changes.
+Bug reports and contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), [project governance](GOVERNANCE.md), and the [versioning policy](docs/VERSIONING.md) before submitting changes.
 
 ## License
 
