@@ -1,8 +1,7 @@
-# Protect release policy and automation with owner code-owner review.
-# The generated manifest PR is created using the owner's PAT, so its author
-# cannot approve it. The owner-only Environment gate authorizes its creation;
-# a Release Manager may review the generated version PR before the owner merges it.
-/.github/workflows/ @TulkasLord
-/.github/CODEOWNERS @TulkasLord
-/GOVERNANCE.md @TulkasLord
-/docs/VERSIONING.md @TulkasLord
+# Release Managers provide independent code-owner review.
+# Repository owner retains final merge and release authorization.
+
+/.github/workflows/ @accordinvestors
+/.github/CODEOWNERS @accordinvestors
+/GOVERNANCE.md @accordinvestors
+/docs/VERSIONING.md @accordinvestors
