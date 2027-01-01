@@ -9,7 +9,7 @@ Both URLs must be reachable **from the Home Assistant backend**. A URL that work
 | Setting | Used for | Expected access |
 | --- | --- | --- |
 | **Internal API URL** | Camera discovery and calendar recording-date lookups | Frigate internal API |
-| **Authenticated API URL** | Frigate login, recording availability checks, and MP4 clip retrieval | Frigate authenticated API |
+| **Authenticated API URL** | Frigate login, recording availability checks, MP4 export creation/status/cleanup, and export download | Frigate authenticated API |
 
 The default values are:
 
@@ -61,6 +61,8 @@ Disabling certificate verification weakens protection against interception. Pref
 
 The sidebar name is optional. Leave it blank to use **Frigate Download**.
 
+The **Allow non-administrator users** option controls panel and API access for authenticated Home Assistant users who are not administrators. It is disabled by default. Enable it only if those users should be able to access camera names, recording availability, and downloaded footage.
+
 ## Network checklist
 
 From the Home Assistant environment, verify:
@@ -74,4 +76,4 @@ From the Home Assistant environment, verify:
 
 ## Security note
 
-Use HTTP only on an isolated, trusted network. Do not publish the internal Frigate API port to the internet. See [Security and privacy](security.md) for credential and download-ticket handling.
+Use HTTP only on an isolated, trusted network. Do not publish the internal Frigate API port to the internet. See [Security and privacy](security.md) for credential, signed-URL, and temporary-export handling.
