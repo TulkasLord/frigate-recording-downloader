@@ -68,7 +68,7 @@ The calendar may show a date with recordings even when the specific requested ti
 
 ## The downloaded clip is shorter than requested
 
-Frigate may have recordings for only part of the requested interval. The integration checks available recording segments and uses the available footage. Gaps in recording are not treated as continuous footage.
+Frigate may have recordings for only part of the requested interval. The integration checks recording segments to determine coverage, then asks Frigate to export the requested time window, bounded by the current time. The resulting MP4 may be shorter than requested or contain gaps, and the panel warns when coverage is partial.
 
 ## Download fails or the browser does not save the MP4
 
