@@ -11,21 +11,21 @@ Frigate Recording Downloader handles Frigate credentials, an authentication toke
 - After successful login and recording-availability checks, the backend sends the Frigate authentication token to the browser in a short-lived `HttpOnly` cookie.
 - The cookie is not readable by frontend JavaScript. The token is not placed in the download URL or returned in the JSON response body.
 
-The cookie is scoped to the download endpoint, uses `SameSite=Strict`, and is marked `Secure` when the Home Assistant request uses HTTPS. Its lifetime is five minutes. The integration clears the cookie when the download request completes or fails.
+The cookie is scoped to the integration's API paths, uses `SameSite=Strict`, and is marked `Secure` when the Home Assistant request uses HTTPS. Its lifetime is six hours, matching the signed status, cancel, and download URLs. The integration clears it when the MP4 download response completes or is rejected.
 
-## Signed download URL
+## Signed URLs and export workflow
 
-The integration uses a signed URL on a Home Assistant-authenticated view rather than an unauthenticated, one-use ticket:
+The integration uses Home Assistant-signed URLs for export status, cancellation, and download. These URLs are not replacements for Home Assistant authentication:
 
-1. The frontend submits the camera, start time, duration, and Frigate credentials to the Home Assistant-authenticated download-preparation endpoint.
+1. The frontend submits the camera, start time, duration, and Frigate credentials to the Home Assistant-authenticated preparation endpoint.
 2. The backend validates the request, confirms the camera exists, logs in to Frigate, and checks recording availability.
-3. If footage is available, the backend creates a Home Assistant-signed download URL. The URL contains only the camera and clip time range; it does not contain the Frigate token.
-4. The backend returns the signed URL details and sets the short-lived Frigate authentication token as an `HttpOnly` cookie.
-5. The browser navigates to the signed download URL. The browser sends its normal Home Assistant authentication along with the scoped Frigate cookie.
-6. The download view requires Home Assistant authentication and validates the signed URL. It uses the Frigate cookie to request the MP4 clip.
-7. Home Assistant streams the MP4 response to the browser and clears the Frigate cookie.
+3. If footage is available, the backend asks Frigate to create an MP4 export from the available recording interval.
+4. The backend returns signed status, cancellation, and download paths. The paths contain the export identifier and, for download, the camera and start time. They do not contain the Frigate token.
+5. The backend sets the Frigate authentication token in a scoped `HttpOnly` cookie. The browser polls the signed status path while Frigate prepares the export.
+6. When the export is ready, the browser navigates to the signed download path. The download view requires Home Assistant authentication, validates the signature, and uses the Frigate cookie to retrieve the exported MP4.
+7. Home Assistant streams the MP4 to the browser and attempts to delete the temporary Frigate export. If the user cancels during preparation, the integration schedules cleanup after Frigate finishes preparing it.
 
-The signed URL and Frigate cookie are both short-lived (five minutes). The URL is not a replacement for Home Assistant authentication: the download view still requires an authenticated Home Assistant session and applies the integration's user-access policy. Do not share signed download URLs or expose browser cookies.
+The signed URLs and Frigate cookie have a six-hour lifetime. The URLs do not replace Home Assistant authentication: each endpoint still requires an authenticated Home Assistant session and applies the integration's user-access policy. Do not share signed URLs or expose browser cookies.
 
 ## Network security
 
@@ -38,7 +38,7 @@ The signed URL and Frigate cookie are both short-lived (five minutes). The URL i
 
 ## Video data
 
-The integration requests a clip from Frigate's direct MP4 endpoint and streams the response through Home Assistant. It does not create a permanent export in Frigate. The recording remains subject to Frigate's storage and retention behavior.
+The integration creates a temporary MP4 export in Frigate, downloads it through the authenticated Frigate API, and streams it through Home Assistant. It attempts to delete the export after a successful download and schedules cleanup for exports abandoned during preparation. Cleanup depends on the Frigate account having permission to delete exports; if deletion fails, the file may remain in Frigate's Exports page. A later download also attempts to remove eligible completed exports created by this integration that are older than 24 hours. Original recordings remain subject to Frigate's storage and retention behavior.
 
 The browser saves the downloaded MP4 according to the user's browser settings. Protect downloaded files as sensitive video data.
 
@@ -48,7 +48,7 @@ Never publish:
 
 - Frigate or Home Assistant passwords.
 - Frigate authentication cookies or session tokens.
-- Signed download URLs.
+- Signed status, cancellation, or download URLs.
 - Public or private IP addresses, internal hostnames, or network diagrams that expose your environment.
 - Camera snapshots, recordings, or identifying footage.
 - Configuration files containing secrets or environment-specific information.
