@@ -63,7 +63,7 @@ Credentials are requested for each download. They are not saved by the integrati
 
 ## Partial recordings
 
-The requested time range may contain gaps or may extend beyond the available footage. If Frigate reports only part of the interval as recorded, the integration asks Frigate to export the available range and reports that the downloaded duration may be shorter than requested or contain gaps.
+The requested time range may contain gaps or may extend beyond the available footage. If Frigate reports only part of the interval as recorded, the integration still asks Frigate to export the requested time window. The resulting MP4 may be shorter than requested or contain gaps, and the panel warns you about the partial coverage.
 
 If no recording segments are available, the integration reports that no footage is available for the selected camera and period. Check that recording was enabled and that the footage has not expired under Frigate's retention settings.
 
