@@ -2,38 +2,56 @@
 
 Welcome to the **Frigate Recording Downloader** documentation.
 
-This `docs/` directory is the **canonical, version-controlled source** for the project's detailed documentation. Keep these Markdown files in the repository and update them alongside code changes so documentation can be reviewed in pull requests and remains tied to the relevant project history.
+The `docs/` directory is the canonical, version-controlled source for project documentation. Update the relevant Markdown files in the same pull request as a behavior, configuration, workflow, or policy change. The GitHub Wiki and project website are publication surfaces; this repository remains the source of truth.
 
-The [GitHub Wiki](https://github.com/TulkasLord/frigate-recording-downloader/wiki) is the reader-facing published copy of this documentation. Keep the Wiki pages synchronized with the corresponding files in this directory. Do not treat Wiki edits as the source of truth; changes to documentation should be made here first and then reflected in the Wiki.
+## Documentation map
 
-## Languages
+### User documentation
 
-- **[English](en/index.md)** — authoritative documentation.
-- Spanish and other translations may be added under language-specific folders (for example, `es/` and `fr/`) when a complete, maintained translation is available.
+The English user manual is maintained under [`docs/en/`](en/index.md):
 
-English is the source of truth for product behavior, configuration, security, and technical details. Translations should follow the [translation guide](en/translation-guide.md). Do not create empty or machine-generated placeholder pages and present them as maintained translations.
-
-## Documentation for users
-
-- [Overview and project status](en/index.md)
+- [Project overview and status](en/index.md)
 - [Installation](en/installation.md)
 - [Configuration and networking](en/configuration.md)
-- [Using the downloader](en/user-guide.md)
+- [User guide](en/user-guide.md)
 - [Troubleshooting](en/troubleshooting.md)
 - [Security and privacy](en/security.md)
 
-## Documentation for maintainers
+### Developer and maintainer documentation
 
+- [Developer setup and workflow](en/development.md)
+- [Testing and validation](en/testing.md)
 - [Architecture](en/architecture.md)
 - [Backend API reference](en/api-reference.md)
-- [Development guide](en/development.md)
-- [Testing and validation](en/testing.md)
 - [Translation guide](en/translation-guide.md)
-- [Contributing](../CONTRIBUTING.md)
-- [Versioning and releases](VERSIONING.md)
+- [Maintainer documentation index](maintainers/README.md)
+- [Release automation guide](maintainers/release-automation.md)
+- [Versioning policy and release procedure](VERSIONING.md)
+- [Project governance](../GOVERNANCE.md)
+- [Contribution guide](../CONTRIBUTING.md)
+
+## Which document should I read?
+
+| If you need to... | Start here |
+| --- | --- |
+| Install or configure the integration | [User documentation](en/index.md) |
+| Understand the codebase | [Architecture](en/architecture.md) |
+| Run tests or validate a change | [Testing and validation](en/testing.md) |
+| Submit a code or documentation change | [Contributing](../CONTRIBUTING.md) |
+| Understand who reviews and authorizes releases | [Governance](../GOVERNANCE.md) |
+| Prepare or publish a release | [Versioning](VERSIONING.md) |
+| Understand every release workflow, test, setting, and adaptation point | [Release automation guide](maintainers/release-automation.md) |
+
+## Languages
+
+English is the authoritative source for product behavior, configuration, security, and technical details. Spanish and other translations may be added under language-specific folders only when a complete, maintained translation is available.
+
+Translations should follow the [translation guide](en/translation-guide.md). Do not create empty or machine-generated placeholder pages and present them as maintained translations.
 
 ## Documentation policy
 
-Documentation must describe the behavior of the code in the current branch or release. Clearly distinguish implemented behavior from behavior that has only been manually verified, and from compatibility that remains untested. When a feature or configuration changes, update the relevant documentation in the same pull request, then synchronize the corresponding GitHub Wiki page.
+Documentation must describe behavior in the current branch or release. Clearly distinguish implemented behavior, behavior verified manually, and compatibility that remains untested.
 
-For a released version, use the source tag corresponding to that release when checking version-specific behavior.
+When a feature, configuration option, test, workflow, or release control changes, update the relevant documentation in the same PR. Then synchronize any published Wiki or website copy that is maintained separately.
+
+For version-specific behavior, use the source tag corresponding to that release.
