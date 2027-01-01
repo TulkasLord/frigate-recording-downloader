@@ -31,7 +31,7 @@ These unit tests cover recording interval clipping, overlap/adjacency merging, g
 
 The repository's published status notes report:
 
-- The direct Frigate MP4 endpoint and Frigate login flow were verified against Frigate 0.17.1 with a 60-second sample.
+- The Frigate login and MP4 export/download workflow were verified against Frigate 0.17.1 with a 60-second sample.
 - Variable-duration downloads, recording availability checks, and the recording-aware calendar are implemented.
 - The integration has been exercised on a Home Assistant Container installation.
 - Broader compatibility and end-to-end testing are still needed.
@@ -52,8 +52,8 @@ Use a disposable Home Assistant and Frigate environment. Do not test with footag
 | Duration | Each preset; custom minimum (1 minute); custom maximum (24 hours); invalid values. |
 | Availability | Full interval; partial interval; gaps; no footage; retention-expired footage. |
 | Authentication | Valid credentials; invalid username/password; missing password; close/cancel dialog; retry after failure. |
-| Download | Short MP4; long MP4; interrupted connection; upstream non-200; unexpected content type; browser download behavior. |
-| Access control | Non-admin panel access; authenticated API routes; invalid, expired, and reused ticket. |
+| Export and download | Short MP4; long-running export; export status polling; Frigate job endpoint unavailable; export failure; user cancellation; cleanup success/failure; interrupted MP4 stream; upstream non-200; unexpected content type; browser download behavior. |
+| Access control | Non-admin panel access with option disabled/enabled; authenticated API routes; invalid or expired signed URL; missing/expired Frigate cookie. |
 | Platforms | Supported desktop browsers and Home Assistant Companion app platforms. |
 
 ## Record test evidence
@@ -67,7 +67,7 @@ For each manual test, record:
 - Actual result and relevant redacted logs.
 - Whether the result is repeatable.
 
-Never put passwords, cookies, download tickets, private IP addresses, camera recordings, or snapshots in test reports.
+Never put passwords, cookies, signed URLs, export identifiers, private IP addresses, camera recordings, or snapshots in test reports.
 
 ## Test reporting
 
