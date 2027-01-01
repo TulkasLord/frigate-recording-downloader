@@ -8,7 +8,7 @@ The integration lives in `custom_components/frigate_recording_downloader/`.
 
 | File | Responsibility |
 | --- | --- |
-| `__init__.py` | Sets up the integration, registers backend HTTP views and static frontend assets, and registers the administrator-only sidebar panel. |
+| `__init__.py` | Sets up the integration, registers backend HTTP views and static frontend assets, and registers the sidebar panel with administrator access by default (configurable). |
 | `api.py` | Implements camera discovery, calendar recording lookups, authenticated download preparation, signed download URLs, and authenticated MP4 streaming. |
 | `config_flow.py` | Provides initial setup and options flows; normalizes and validates the two Frigate base URLs. |
 | `const.py` | Defines configuration keys, defaults, and helpers for resolving current settings. |
@@ -22,7 +22,7 @@ The integration lives in `custom_components/frigate_recording_downloader/`.
 2. The user supplies the internal and authenticated Frigate base URLs, TLS verification preference, and optional sidebar title.
 3. The flow normalizes the base URLs and independently checks each endpoint.
 4. On successful setup, the integration registers its HTTP views and static frontend assets.
-5. It registers the custom sidebar panel with administrator access required.
+5. It registers the custom sidebar panel, requiring administrator access unless the non-administrator option is enabled.
 6. Updating options reloads the config entry and panel.
 
 Only one config entry is currently supported.
@@ -45,11 +45,11 @@ These integration endpoints require Home Assistant authentication. Frigate crede
 2. The backend confirms the camera exists in Frigate's configuration.
 3. The backend logs in to Frigate using an isolated HTTP client session and obtains the Frigate authentication token.
 4. The backend checks recording segments and calculates the available interval.
-5. If footage is available, the backend creates a Home Assistant-signed URL containing the camera and clip time range. The signed URL has a five-minute lifetime.
-6. The backend returns the signed URL details and sets the Frigate token in a five-minute, path-scoped `HttpOnly` cookie. The token is not included in the URL or JSON response.
-7. The browser navigates to the signed URL. The download view requires Home Assistant authentication and checks the integration's user-access policy.
-8. The backend reads the Frigate token from the cookie, requests the MP4 clip from Frigate, and streams response chunks to the browser.
-9. The response clears the Frigate cookie.
+5. If footage is available, the backend asks Frigate to create a temporary MP4 export for the available interval.
+6. The backend returns Home Assistant-signed status, cancellation, and download paths with a six-hour lifetime. It sets the Frigate token in a six-hour, path-scoped `HttpOnly` cookie. The token is not included in the URLs or JSON response.
+7. The browser polls the signed status endpoint while Frigate prepares the export. The status endpoint requires Home Assistant authentication and checks the integration's user-access policy.
+8. When Frigate reports the export is ready, the browser navigates to the signed download path. The download view reads the Frigate token from the cookie, retrieves the exported MP4, and streams response chunks to the browser.
+9. The download view attempts to delete the temporary Frigate export. If preparation is abandoned, a cleanup task waits for Frigate to finish and then attempts deletion.
 
 See [Security and privacy](security.md) for the security rationale and trust boundaries.
 
@@ -64,9 +64,9 @@ Both are contacted by the Home Assistant backend. The frontend does not connect 
 
 ## Runtime state
 
-The integration does not keep a server-side collection of one-use download tickets or retain the Frigate token in backend ticket state. Instead, the download-preparation response sets the Frigate token as a short-lived, path-scoped `HttpOnly` browser cookie. The signed URL carries the non-secret camera and clip time parameters and expires after five minutes.
+The integration does not keep a server-side collection of one-use download tickets or retain the Frigate token in backend ticket state. The preparation response sets the Frigate token as a six-hour, path-scoped `HttpOnly` browser cookie. Home Assistant signs the status, cancel, and download paths; the URLs carry a non-secret export identifier and clip metadata, not the Frigate token.
 
-The browser manages the cookie and sends it with the authenticated download request. The integration clears it in the download response.
+The browser manages the cookie and sends it with authenticated status, cancellation, and download requests. The download response clears the cookie. Cleanup tasks are held in Home Assistant's in-memory task registry while abandoned exports finish.
 
 ## Design constraints
 
@@ -75,6 +75,6 @@ The browser manages the cookie and sends it with the authenticated download requ
 - MP4 data is streamed through Home Assistant rather than fully buffered in frontend JavaScript.
 - Both download preparation and MP4 streaming require Home Assistant authentication. The signed URL is time-limited and does not replace Home Assistant authentication.
 - The Frigate authentication token is delivered only as a short-lived `HttpOnly` cookie, not in frontend-readable JavaScript data or the URL.
-- The panel requires a Home Assistant administrator unless non-administrator access is explicitly enabled in the integration options.
+- The panel and its API routes require a Home Assistant administrator by default. Authenticated non-administrator access can be explicitly enabled in the integration options.
 
 For route details, see the [API reference](api-reference.md).

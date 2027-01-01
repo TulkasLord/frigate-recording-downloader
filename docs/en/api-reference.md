@@ -1,17 +1,19 @@
 # Backend API reference
 
-This page documents the integration's current Home Assistant HTTP endpoints. These are internal implementation endpoints used by the frontend; they are not a separately versioned public API.
+This page documents the integration's current Home Assistant HTTP endpoints. These are internal implementation endpoints used by the bundled frontend; they are not a separately versioned public API.
 
-All paths are relative to the Home Assistant origin.
+All paths are relative to the Home Assistant origin. Every endpoint requires Home Assistant authentication and applies the integration's user-access policy.
 
 ## Authentication summary
 
-| Endpoint | Method | Home Assistant authentication |
+| Endpoint | Method | Additional requirements |
 | --- | --- | --- |
-| `/api/frigate_recording_downloader/cameras` | GET | Required |
-| `/api/frigate_recording_downloader/recordings` | GET | Required |
-| `/api/frigate_recording_downloader/ticket` | POST | Required |
-| `/api/frigate_recording_downloader/download` | GET | Required; signed URL and Frigate cookie are also required |
+| `/api/frigate_recording_downloader/cameras` | GET | None |
+| `/api/frigate_recording_downloader/recordings` | GET | None |
+| `/api/frigate_recording_downloader/ticket` | POST | Frigate username and password in the JSON body |
+| `/api/frigate_recording_downloader/status` | GET | Home Assistant-signed URL and Frigate `HttpOnly` cookie |
+| `/api/frigate_recording_downloader/cancel` | POST | Home Assistant-signed URL and Frigate `HttpOnly` cookie |
+| `/api/frigate_recording_downloader/download` | GET | Home Assistant-signed URL and Frigate `HttpOnly` cookie |
 
 ## Camera discovery
 
@@ -61,11 +63,11 @@ For a latest lookup, the response is:
 
 If no latest recording is found, `latest_date` is `null`.
 
-## Prepare a download
+## Prepare an export
 
 `POST /api/frigate_recording_downloader/ticket`
 
-Requires Home Assistant authentication and an allowed integration user. The JSON body contains:
+Requires an allowed Home Assistant user. The JSON body contains:
 
 | Field | Type | Description |
 | --- | --- | --- |
@@ -75,36 +77,60 @@ Requires Home Assistant authentication and an allowed integration user. The JSON
 | `username` | string | Frigate username. |
 | `password` | string | Frigate password. |
 
-The endpoint validates the camera, duration, credentials, Frigate login, and recording availability. A future start time or a range with no available recordings is rejected.
+The endpoint validates the camera, duration, credentials, Frigate login, and recording availability. A future start time or a range with no available recordings is rejected. If any footage is available, the backend asks Frigate to create an MP4 export for the requested time window (bounded by the current time). The availability calculation is used to report coverage; it does not narrow the export request to a continuous segment.
 
 On success, the JSON response includes:
 
 | Field | Description |
 | --- | --- |
-| `download_path` | Relative Home Assistant-signed URL for the MP4 download. It contains the camera and clip time range, not the Frigate token. |
-| `expires_in` | Signed URL lifetime in seconds (300). |
+| `status_path` | Home Assistant-signed path used to poll Frigate export status. |
+| `cancel_path` | Home Assistant-signed path used to request cleanup if preparation is abandoned. |
+| `download_path` | Home Assistant-signed path used to stream the completed MP4. |
+| `expires_in` | Signed URL and cookie lifetime in seconds (21,600; six hours). |
 | `requested_seconds` | Requested clip duration. |
 | `available_seconds` | Duration for which recording footage is available. |
 | `recording_intervals` | Number of available recording intervals. |
 
-The response also sets the Frigate authentication token in a short-lived `HttpOnly` cookie named `frigate_recording_downloader_auth`. The cookie is scoped to `/api/frigate_recording_downloader/download`, has a five-minute lifetime, and is not readable by frontend JavaScript. The Frigate token is not included in the JSON response or URL.
+The response also sets the Frigate authentication token in an `HttpOnly` cookie named `frigate_recording_downloader_auth`. It uses `SameSite=Strict`, is marked `Secure` when the Home Assistant request uses HTTPS, and is scoped to `/api/frigate_recording_downloader/`. The token is not included in the JSON response or URLs.
 
-Do not log or share the request body, returned signed URL, or browser cookies.
+Do not log or share the request body, returned signed paths, or browser cookies.
+
+## Check export status
+
+`GET /api/frigate_recording_downloader/status`
+
+The frontend polls the signed `status_path` returned by the preparation endpoint. The request requires the authenticated Home Assistant session and Frigate cookie.
+
+The response reports one of these states:
+
+- `running`: Frigate is still preparing the export; the response may include a current step and progress percentage.
+- `ready`: the export record is complete and its MP4 path is valid.
+- `failed`: Frigate reported a failed/cancelled job or the export cannot be used.
+
+The endpoint supports Frigate versions that expose the export job status endpoint and falls back to the persistent export record when that job endpoint is unavailable.
+
+## Cancel export preparation
+
+`POST /api/frigate_recording_downloader/cancel`
+
+The frontend sends this request when the user cancels while Frigate is preparing an export. It requires the signed `cancel_path`, Home Assistant authentication, and the Frigate cookie.
+
+The endpoint schedules cleanup rather than assuming Frigate can immediately stop an export that is already being generated. The cleanup task waits for the export to finish and then attempts to delete that specific integration-created export.
 
 ## Download MP4
 
 `GET /api/frigate_recording_downloader/download`
 
-The frontend uses the signed `download_path` returned by the preparation endpoint. The request must include:
+The frontend navigates to the signed `download_path` after Frigate reports that the export is ready. The request requires:
 
 - A valid Home Assistant authenticated session.
 - The unexpired Home Assistant URL signature.
-- The Frigate authentication cookie set by the preparation response.
-- The signed query parameters for `camera`, `start`, and `end`.
+- The Frigate authentication cookie set by the preparation endpoint.
+- The signed export identifier, camera, and start-time query parameters.
 
-The download view also applies the integration's configured user-access policy. The signed URL is valid for five minutes and is not a substitute for Home Assistant authentication. The Frigate token is sent in the cookie, not in the URL.
+The download view retrieves the completed export from Frigate and streams it to the browser as `video/mp4`. It validates the upstream content type and, when Frigate supplies a content length, checks that the complete response was received before completing the HTTP response.
 
-On success, the endpoint streams `video/mp4` from Frigate and sets attachment and no-store response headers. The Frigate cookie is cleared in the response. Invalid request parameters or a missing/expired cookie are rejected; upstream Frigate failures are returned as gateway errors.
+After the transfer, the integration attempts to delete the temporary Frigate export. If the Frigate account cannot delete exports or cleanup fails, the export may remain in Frigate's Exports page. The integration also attempts to remove eligible completed exports created by this integration that are older than 24 hours when a later download starts.
 
 ## Error handling
 

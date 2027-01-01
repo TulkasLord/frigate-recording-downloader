@@ -4,7 +4,7 @@ This page explains how to select and download a Frigate recording from the Home 
 
 ## Open the downloader
 
-Select **Frigate Download** in the Home Assistant sidebar. The panel requires a Home Assistant administrator.
+Select **Frigate Download** in the Home Assistant sidebar. By default, the panel requires a Home Assistant administrator. An administrator can enable authenticated non-administrator access in the integration options.
 
 ![Frigate Download panel in the Home Assistant sidebar](https://github.com/user-attachments/assets/efa23ec7-d99d-4bb1-a06f-e5796545f769)
 
@@ -48,25 +48,29 @@ The preset choices are:
 
 Choose **Custom…** to enter a value from 1 minute through 1,440 minutes (24 hours).
 
-The requested end time is limited to the current time. The integration checks Frigate's recording segments before issuing a download ticket.
+The requested end time is limited to the current time. The integration checks Frigate's recording segments before asking Frigate to create an MP4 export.
 
 ## Authenticate and download
 
 1. Select **Download**.
 2. Enter your Frigate username and password in the authentication dialog.
 3. Select **Authenticate & download**.
-4. Your browser receives an MP4 download if Frigate authenticates and provides the requested clip.
+4. The integration authenticates with Frigate, checks recording availability, and asks Frigate to prepare an MP4 export.
+5. A progress dialog shows Frigate's export preparation status. You can cancel the operation while it is preparing.
+6. When Frigate reports that the export is ready, Home Assistant streams the MP4 to your browser.
 
 Credentials are requested for each download. They are not saved by the integration. See [Security and privacy](security.md).
 
 ## Partial recordings
 
-The requested time range may contain gaps or may extend beyond the available footage. If Frigate reports only part of the interval as recorded, the integration requests the available range and reports that the downloaded duration is shorter than requested.
+The requested time range may contain gaps or may extend beyond the available footage. If Frigate reports only part of the interval as recorded, the integration still asks Frigate to export the requested time window. The resulting MP4 may be shorter than requested or contain gaps, and the panel warns you about the partial coverage.
 
 If no recording segments are available, the integration reports that no footage is available for the selected camera and period. Check that recording was enabled and that the footage has not expired under Frigate's retention settings.
 
 ## Download characteristics
 
-The integration requests Frigate's MP4 clip endpoint and streams the MP4 response through Home Assistant to the browser. It does not create a permanent export in Frigate. The MP4 retains the source recording's playback speed and audio.
+The integration asks Frigate to create a temporary MP4 export from the available recordings. It polls Frigate for export status, then streams the completed MP4 through Home Assistant to the browser. The integration attempts to delete the temporary export after a successful transfer. If cleanup is not permitted or fails, the export may remain in Frigate's Exports page. The integration also checks for and removes eligible completed downloader-created exports older than 24 hours when starting a later download.
+
+The MP4 retains the source recording's playback speed and audio.
 
 The final file size and download time depend on the camera, recording settings, available footage, network throughput, and browser.
