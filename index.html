@@ -17,6 +17,7 @@
     <nav aria-label="Main navigation">
       <a class="active" href="#top">Home</a>
       <a href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/index.md">Documentation</a>
+      <a href="https://github.com/TulkasLord/frigate-recording-downloader/wiki">Wiki</a>
       <a href="#workflow">How it works</a>
       <a href="#installation">Installation</a>
       <a href="#security">Security</a>
@@ -69,7 +70,7 @@
         <article class="feature-card">
           <span class="feature-icon download" aria-hidden="true">↓</span>
           <h3>Download available footage</h3>
-          <p>The integration checks recording segments first. If only part of the requested period exists, it downloads the available portion and reports the shorter duration.</p>
+          <p>The integration checks recording segments to determine how much of the requested period is available. It reports that availability, then requests the MP4 export for the requested time window, bounded by the current time.</p>
         </article>
       </div>
     </section>
@@ -123,13 +124,13 @@
         <div>
           <h3>Short-lived Frigate authentication</h3>
           <p>Your Frigate password is sent to the authenticated Home Assistant preparation endpoint for the login request. The integration does not save or log the password.</p>
-          <p>After login, the Frigate token is delivered in a five-minute, path-scoped HttpOnly cookie—not in the download URL or frontend-readable JavaScript data.</p>
+          <p>After login, the Frigate token is delivered in a six-hour, path-scoped HttpOnly cookie—not in the download URL or frontend-readable JavaScript data.</p>
         </div>
       </div>
       <div class="trust-copy">
         <p class="eyebrow">How the download is protected</p>
         <h2>Home Assistant stays in the middle</h2>
-        <p>The download URL is signed and expires after five minutes, but it does not replace Home Assistant authentication. The download request still requires an authenticated Home Assistant session and the integration's user-access policy. Home Assistant streams the MP4 from Frigate to your browser.</p>
+        <p>The download URL is signed and expires after six hours, but it does not replace Home Assistant authentication. The download request still requires an authenticated Home Assistant session and the integration's user-access policy. Home Assistant streams the MP4 from Frigate to your browser.</p>
         <a class="text-link" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/security.md">Read security and privacy details <span aria-hidden="true">→</span></a>
       </div>
     </section>
@@ -148,6 +149,7 @@
     <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"><span></span></span><span>Frigate <strong>Recording Downloader</strong></span></a>
     <div class="footer-links">
       <a href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/index.md">Overview</a>
+      <a href="https://github.com/TulkasLord/frigate-recording-downloader/wiki">Wiki</a>
       <a href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/user-guide.md">User guide</a>
       <a href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/configuration.md">Configuration</a>
       <a href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/security.md">Security</a>
