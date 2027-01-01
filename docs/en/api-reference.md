@@ -77,7 +77,7 @@ Requires an allowed Home Assistant user. The JSON body contains:
 | `username` | string | Frigate username. |
 | `password` | string | Frigate password. |
 
-The endpoint validates the camera, duration, credentials, Frigate login, and recording availability. A future start time or a range with no available recordings is rejected. If footage is available, the backend asks Frigate to create an MP4 export using the available interval.
+The endpoint validates the camera, duration, credentials, Frigate login, and recording availability. A future start time or a range with no available recordings is rejected. If any footage is available, the backend asks Frigate to create an MP4 export for the requested time window (bounded by the current time). The availability calculation is used to report coverage; it does not narrow the export request to a continuous segment.
 
 On success, the JSON response includes:
 
