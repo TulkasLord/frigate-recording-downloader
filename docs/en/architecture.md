@@ -45,7 +45,7 @@ These integration endpoints require Home Assistant authentication. Frigate crede
 2. The backend confirms the camera exists in Frigate's configuration.
 3. The backend logs in to Frigate using an isolated HTTP client session and obtains the Frigate authentication token.
 4. The backend checks recording segments and calculates the available interval.
-5. If footage is available, the backend asks Frigate to create a temporary MP4 export for the available interval.
+5. If footage is available, the backend asks Frigate to create a temporary MP4 export for the requested time window, bounded by the current time.
 6. The backend returns Home Assistant-signed status, cancellation, and download paths with a six-hour lifetime. It sets the Frigate token in a six-hour, path-scoped `HttpOnly` cookie. The token is not included in the URLs or JSON response.
 7. The browser polls the signed status endpoint while Frigate prepares the export. The status endpoint requires Home Assistant authentication and checks the integration's user-access policy.
 8. When Frigate reports the export is ready, the browser navigates to the signed download path. The download view reads the Frigate token from the cookie, retrieves the exported MP4, and streams response chunks to the browser.
