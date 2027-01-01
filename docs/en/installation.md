@@ -9,7 +9,7 @@
 - Home Assistant with support for custom integrations.
 - A Frigate instance reachable from the Home Assistant backend.
 - The ability to reach both Frigate endpoints described in [Configuration](configuration.md).
-- A Home Assistant administrator account for setup and panel access.
+- A Home Assistant administrator account to install and configure the integration. Panel access is administrator-only by default.
 
 The integration currently supports one configured instance.
 
@@ -64,7 +64,7 @@ Use this method if you do not want to use Marketplace / HACS:
 
 After setup, open **Frigate Download** from the Home Assistant sidebar. The sidebar title can be customized in the integration options.
 
-The panel is registered as an administrator-only panel. A non-administrator should not expect to have access.
+By default, the panel is registered as administrator-only. In the integration options, an administrator can enable access for authenticated non-administrator Home Assistant users. Keep this disabled unless those users should be able to view and download recordings.
 
 ## Update
 
