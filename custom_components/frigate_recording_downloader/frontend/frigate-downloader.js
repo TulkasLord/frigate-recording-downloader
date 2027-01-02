@@ -380,6 +380,8 @@ class FrigateRecordingDownloader extends HTMLElement {
     const passwordLabel = this.querySelector('label[for="password"]');
     this.querySelector("#username").hidden = hasSession;
     this.querySelector("#password").hidden = hasSession;
+    this.querySelector("#username").required = !hasSession;
+    this.querySelector("#password").required = !hasSession;
     usernameLabel.hidden = hasSession;
     passwordLabel.hidden = hasSession;
     this.querySelector("#credential-intro").textContent = hasSession
@@ -765,7 +767,9 @@ class FrigateRecordingDownloader extends HTMLElement {
 
   _askCredentials(action = "download") {
     this._credentialAction = action;
-    this.querySelector("#confirm").textContent = action === "preview" ? "Authenticate & preview" : "Authenticate & download";
+    this.querySelector("#confirm").textContent = this._frigateSession
+      ? "Continue with remembered session"
+      : (action === "preview" ? "Authenticate & preview" : "Authenticate & download");
     if (!this.querySelector("#camera").value || !this.querySelector("#start").value || !this._durationMinutes()) {
       this._setStatus("Select a camera, a date with recordings, a start time, and a valid duration first.", "warning");
       return;
