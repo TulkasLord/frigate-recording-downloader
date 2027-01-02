@@ -4,14 +4,15 @@ Frigate Recording Downloader handles Frigate credentials, an authentication toke
 
 ## Credentials and authentication token
 
-- Frigate credentials are entered by the user for each download.
-- The browser sends the credentials to the Home Assistant-authenticated download-preparation endpoint.
-- The backend uses the password to log in to Frigate. The password is not persisted by this integration and is not logged.
-- The Frigate login is performed with an isolated HTTP client session.
-- After successful login and recording-availability checks, the backend sends the Frigate authentication token to the browser in a short-lived `HttpOnly` cookie.
-- The cookie is not readable by frontend JavaScript. The token is not placed in the download URL or returned in the JSON response body.
+- Frigate credentials are requested when this browser does not have a valid remembered session.
+- The browser sends credentials only to a Home Assistant-authenticated integration endpoint. The backend uses them to log in to Frigate through its authenticated API on port `8971`.
+- The password is not persisted by this integration, placed in browser storage, or logged.
+- Frigate authentication is performed with an isolated HTTP client session.
+- The user may optionally select **Remember this device**. When selected, the backend stores only the Frigate JWT in a browser-managed, path-scoped `HttpOnly` cookie. It does not create a server-side session record or store the username/password.
+- The remembered cookie uses `SameSite=Strict`, is marked `Secure` when Home Assistant is accessed over HTTPS, and uses the lifetime supplied by Frigate's login cookie. The integration validates it through Frigate's `/api/auth` endpoint and accepts Frigate's refreshed token when one is issued.
+- The cookie is not readable by frontend JavaScript and is never placed in a URL or JSON response. It is separate from the six-hour temporary cookie used by an active export.
 
-The cookie is scoped to the integration's API paths, uses `SameSite=Strict`, and is marked `Secure` when the Home Assistant request uses HTTPS. Its lifetime is six hours, matching the signed status, cancel, and download URLs. The integration clears it when the MP4 download response completes or is rejected.
+Remembering a device is optional and is off by default. The cookie belongs to the browser profile on that device; it is not shared with other phones, tablets, computers, or browsers. **Forget this device** clears that browser's remembered cookie. It does not revoke a token already copied elsewhere; Frigate invalidates sessions when the user's password changes or the JWT expires. The browser's cookie lifetime follows Frigate's configured session length.
 
 ## Signed URLs and export workflow
 
@@ -25,7 +26,7 @@ The integration uses Home Assistant-signed URLs for export status, cancellation,
 6. When the export is ready, the browser navigates to the signed download path. The download view requires Home Assistant authentication, validates the signature, and uses the Frigate cookie to retrieve the exported MP4.
 7. Home Assistant streams the MP4 to the browser and attempts to delete the temporary Frigate export. If the user cancels during preparation, the integration schedules cleanup after Frigate finishes preparing it.
 
-The signed URLs and Frigate cookie have a six-hour lifetime. The URLs do not replace Home Assistant authentication: each endpoint still requires an authenticated Home Assistant session and applies the integration's user-access policy. Do not share signed URLs or expose browser cookies.
+The signed URLs and temporary export cookie have a six-hour lifetime. A remembered session cookie, when opted into, follows Frigate's own session lifetime and refresh behavior. The URLs do not replace Home Assistant authentication: each endpoint still requires an authenticated Home Assistant session and applies the integration's user-access policy. Do not share signed URLs or expose browser cookies.
 
 ## Network security
 
