@@ -11,7 +11,7 @@ class FrigateRecordingDownloader extends HTMLElement {
         :host { display:block; color:var(--primary-text-color); }
         .wrap { max-width:760px; margin:28px auto; padding:0 20px 40px; }
         .card { position:relative; background:var(--card-background-color); border-radius:12px; padding:24px 24px 42px; box-shadow:var(--ha-card-box-shadow); }
-        .version { position:absolute; right:16px; bottom:12px; color:var(--secondary-text-color); opacity:.55; font-size:11px; line-height:1; }
+        .version-list { position:absolute; right:16px; bottom:10px; display:flex; gap:10px; color:var(--secondary-text-color); opacity:.55; font-size:11px; line-height:1; }
         h1 { font-size:24px; margin:0 0 8px; }
         p { color:var(--secondary-text-color); line-height:1.5; }
         label { display:block; margin:18px 0 7px; font-weight:500; }
@@ -23,7 +23,8 @@ class FrigateRecordingDownloader extends HTMLElement {
         .status { box-sizing:border-box; display:flex; align-items:center; gap:10px; margin-top:18px; padding:10px 12px; border:1px solid transparent; border-radius:9px; white-space:pre-wrap; line-height:1.45; }
         .status[hidden] { display:none; }
         #period { min-height:3em; margin:12px 0 0; }
-        #download { min-height:46px; margin-top:12px; }
+        #download, #preview { min-height:46px; margin-top:12px; }
+        #preview { margin-left:8px; background:var(--secondary-background-color); color:var(--primary-text-color); border:1px solid var(--divider-color); }
         .status ha-icon { flex:0 0 20px; --mdc-icon-size:20px; margin-top:0; }
         .status.info { color:var(--info-color, #0969da); background:color-mix(in srgb, var(--info-color, #0969da) 12%, transparent); border-color:color-mix(in srgb, var(--info-color, #0969da) 55%, transparent); }
         .status.success { color:var(--success-color, #1a7f37); background:color-mix(in srgb, var(--success-color, #1a7f37) 12%, transparent); border-color:color-mix(in srgb, var(--success-color, #1a7f37) 55%, transparent); }
@@ -51,6 +52,7 @@ class FrigateRecordingDownloader extends HTMLElement {
         dialog::backdrop { background:#0008; }
         .dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
         .dialog-head h2 { margin:0; }
+        #preview-video { display:block; width:100%; max-height:60vh; margin-top:14px; border-radius:8px; background:#000; }
         .dialog-close { margin:0; padding:5px 9px; background:transparent; color:var(--secondary-text-color); font-size:22px; line-height:1; }
         .help-links { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
         .help-button { display:inline-block; padding:7px 11px; border:1px solid var(--divider-color); border-radius:7px; color:var(--primary-color); text-decoration:none; font-size:13px; font-weight:500; }
@@ -157,9 +159,9 @@ class FrigateRecordingDownloader extends HTMLElement {
             <p class="muted">Enter a duration from 1 minute up to 24 hours.</p>
           </div>
           <p class="muted" id="period">Choose a valid start time and duration.</p>
-          <button id="download">Download one-hour MP4</button>
+          <button id="download">Download one-hour MP4</button><button id="preview" type="button">Preview 15 sec</button>
           <div class="status info" id="status" role="status" aria-live="polite" hidden><ha-icon></ha-icon><span></span></div>
-          <span class="version" id="integration-version" aria-label="Integration version"></span>
+          <div class="version-list"><span class="version" id="frigate-version" aria-label="Frigate version">Frigate version unavailable</span><span class="version" id="integration-version" aria-label="Integration version"></span></div>
         </div>
       </div>
       <dialog id="help-center" class="help-dialog" aria-labelledby="help-title">
@@ -198,6 +200,14 @@ class FrigateRecordingDownloader extends HTMLElement {
             <button id="confirm" type="submit" value="download">Authenticate &amp; download</button>
           </div>
         </form>
+      </dialog>
+      <dialog id="preview-dialog" aria-labelledby="preview-title">
+        <div class="dialog-head">
+          <h2 id="preview-title">15-second recording preview</h2>
+          <button class="dialog-close" id="close-preview" type="button" aria-label="Close preview" title="Close">×</button>
+        </div>
+        <p id="preview-status" role="status" aria-live="polite">Preparing preview…</p>
+        <video id="preview-video" controls playsinline preload="metadata"></video>
       </dialog>
       <button id="reopen-export" type="button" hidden>MP4 export in progress · Show status</button>
       <dialog id="export-progress" aria-labelledby="export-progress-title">
@@ -292,14 +302,18 @@ class FrigateRecordingDownloader extends HTMLElement {
       this._updatePeriod();
     });
     customDuration.addEventListener("input", () => this._updatePeriod());
-    this.querySelector("#download").addEventListener("click", () => this._askCredentials());
+    this.querySelector("#download").addEventListener("click", () => this._askCredentials("download"));
+    this.querySelector("#preview").addEventListener("click", () => this._askCredentials("preview"));
+    this.querySelector("#close-preview").addEventListener("click", () => this._closePreview());
+    this.querySelector("#preview-dialog").addEventListener("close", () => this._stopPreview());
     this.querySelector("#camera").addEventListener("change", () => {
       this._selectedDate = null;
       this._loadRecordingDates(true);
     });
     this.querySelector("#credential-form").addEventListener("submit", (event) => {
       event.preventDefault();
-      this._createTicket();
+      if (this._credentialAction === "preview") this._createPreview();
+      else this._createTicket();
     });
     const closeDialog = () => {
       this.querySelector("#password").value = "";
@@ -319,6 +333,22 @@ class FrigateRecordingDownloader extends HTMLElement {
     this._renderCalendar();
     this._updatePeriod();
     await this._loadCameras();
+    await this._loadFrigateVersion();
+  }
+
+  async _loadFrigateVersion() {
+    const label = this.querySelector("#frigate-version");
+    try {
+      const response = await fetch("/api/frigate_recording_downloader/frigate-version", {
+        headers: this._headers()
+      });
+      const data = await this._readResponse(response);
+      if (!response.ok) throw new Error(data.error || "Frigate version lookup failed.");
+      label.textContent = `Frigate v${data.version}`;
+    } catch (error) {
+      label.textContent = "Frigate version unavailable";
+      label.title = error.message;
+    }
   }
 
   async _prepareIntegrationSettings(button) {
@@ -605,6 +635,7 @@ class FrigateRecordingDownloader extends HTMLElement {
     if (!value || !minutes) {
       period.textContent = "Choose a date with recordings, a start time, and a duration from 1 minute to 24 hours.";
       downloadButton.disabled = true;
+      this.querySelector("#preview").disabled = true;
       return;
     }
     const startDate = new Date(value);
@@ -627,6 +658,7 @@ class FrigateRecordingDownloader extends HTMLElement {
       Number(interval[0]) < periodEnd && Number(interval[1]) > periodStart
     );
     downloadButton.disabled = !hasFootage;
+    this.querySelector("#preview").disabled = !hasFootage;
     if (!hasFootage) {
       if (periodStart >= now) {
         period.append(" — This start time is in the future.");
@@ -670,7 +702,9 @@ class FrigateRecordingDownloader extends HTMLElement {
     }
   }
 
-  _askCredentials() {
+  _askCredentials(action = "download") {
+    this._credentialAction = action;
+    this.querySelector("#confirm").textContent = action === "preview" ? "Authenticate & preview" : "Authenticate & download";
     if (!this.querySelector("#camera").value || !this.querySelector("#start").value || !this._durationMinutes()) {
       this._setStatus("Select a camera, a date with recordings, a start time, and a valid duration first.", "warning");
       return;
@@ -829,6 +863,73 @@ class FrigateRecordingDownloader extends HTMLElement {
     }
 
     throw new Error("Frigate is still preparing this export after six hours. Check Frigate's Exports page and logs.");
+  }
+
+  async _createPreview() {
+    const button = this.querySelector("#confirm");
+    const passwordInput = this.querySelector("#password");
+    const username = this.querySelector("#username").value;
+    const password = passwordInput.value;
+    const startDate = new Date(this.querySelector("#start").value);
+    if (!username || !password || Number.isNaN(startDate.getTime())) {
+      this._setAuthStatus("Enter valid Frigate credentials and a recording start time.", "warning");
+      return;
+    }
+    button.disabled = true;
+    button.textContent = "Preparing preview…";
+    this._setAuthStatus("Retrieving 15 seconds of recorded footage…", "info");
+    try {
+      const response = await fetch("/api/frigate_recording_downloader/preview", {
+        method: "POST",
+        headers: this._headers(),
+        body: JSON.stringify({
+          camera: this.querySelector("#camera").value,
+          start: Math.floor(startDate.getTime() / 1000),
+          username,
+          password
+        })
+      });
+      if (!response.ok) {
+        const data = await this._readResponse(response);
+        throw new Error(data.error || `Preview failed (HTTP ${response.status}).`);
+      }
+      const blob = await response.blob();
+      if (!blob.size || blob.size > 25 * 1024 * 1024) throw new Error("Frigate returned an empty or oversized preview.");
+      this._stopPreview();
+      this._previewObjectUrl = URL.createObjectURL(blob);
+      const video = this.querySelector("#preview-video");
+      video.src = this._previewObjectUrl;
+      this.querySelector("#preview-status").textContent = "Preview ready.";
+      this.querySelector("#credentials").close();
+      this.querySelector("#preview-dialog").showModal();
+      await video.play().catch(() => {});
+    } catch (error) {
+      this._setAuthStatus(error.message, "error");
+    } finally {
+      passwordInput.value = "";
+      button.disabled = false;
+      button.textContent = "Authenticate & download";
+      this._credentialAction = "download";
+    }
+  }
+
+  _stopPreview() {
+    const video = this.querySelector("#preview-video");
+    if (video) {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+    }
+    if (this._previewObjectUrl) {
+      URL.revokeObjectURL(this._previewObjectUrl);
+      this._previewObjectUrl = null;
+    }
+  }
+
+  _closePreview() {
+    const dialog = this.querySelector("#preview-dialog");
+    if (dialog.open) dialog.close();
+    this._stopPreview();
   }
 
   async _createTicket() {

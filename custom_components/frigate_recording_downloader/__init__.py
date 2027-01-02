@@ -15,7 +15,9 @@ from .api import (
     CancelExportView,
     DownloadTicketView,
     ExportStatusView,
+    FrigateVersionView,
     RecordingDatesView,
+    RecordingPreviewView,
     StreamDownloadView,
 )
 from .const import get_allow_non_admin_users, get_sidebar_title
@@ -39,7 +41,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             "static_registered": False,
         }
         hass.http.register_view(CamerasView())
+        hass.http.register_view(FrigateVersionView())
         hass.http.register_view(RecordingDatesView())
+        hass.http.register_view(RecordingPreviewView())
         hass.http.register_view(DownloadTicketView())
         hass.http.register_view(CancelExportView())
         hass.http.register_view(ExportStatusView())
