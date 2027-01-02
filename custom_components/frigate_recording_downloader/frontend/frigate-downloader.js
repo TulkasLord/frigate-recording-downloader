@@ -983,8 +983,9 @@ class FrigateRecordingDownloader extends HTMLElement {
     } finally {
       passwordInput.value = "";
       button.disabled = false;
-      button.textContent = "Authenticate & download";
-      this._credentialAction = "download";
+      button.textContent = this._credentialAction === "preview"
+        ? "Authenticate & preview"
+        : "Authenticate & download";
     }
   }
 
