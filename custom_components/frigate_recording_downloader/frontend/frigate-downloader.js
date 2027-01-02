@@ -159,7 +159,7 @@ class FrigateRecordingDownloader extends HTMLElement {
             <p class="muted">Enter a duration from 1 minute up to 24 hours.</p>
           </div>
           <p class="muted" id="period">Choose a valid start time and duration.</p>
-          <button id="download">Download one-hour MP4</button><button id="preview" type="button">Preview 5 sec</button>
+          <button id="download">Download one-hour MP4</button><button id="preview" type="button">Preview 15 sec</button>
           <div class="status info" id="status" role="status" aria-live="polite" hidden><ha-icon></ha-icon><span></span></div>
           <div class="version-list"><span class="version" id="frigate-version" aria-label="Frigate version">Frigate version unavailable</span><span class="version" id="integration-version" aria-label="Integration version"></span></div>
         </div>
@@ -203,7 +203,7 @@ class FrigateRecordingDownloader extends HTMLElement {
       </dialog>
       <dialog id="preview-dialog" aria-labelledby="preview-title">
         <div class="dialog-head">
-          <h2 id="preview-title">Five-second recording preview</h2>
+          <h2 id="preview-title">15-second recording preview</h2>
           <button class="dialog-close" id="close-preview" type="button" aria-label="Close preview" title="Close">×</button>
         </div>
         <p id="preview-status" role="status" aria-live="polite">Preparing preview…</p>
@@ -877,7 +877,7 @@ class FrigateRecordingDownloader extends HTMLElement {
     }
     button.disabled = true;
     button.textContent = "Preparing preview…";
-    this._setAuthStatus("Retrieving five seconds of recorded footage…", "info");
+    this._setAuthStatus("Retrieving 15 seconds of recorded footage…", "info");
     try {
       const response = await fetch("/api/frigate_recording_downloader/preview", {
         method: "POST",
