@@ -11,7 +11,7 @@ class FrigateRecordingDownloader extends HTMLElement {
         :host { display:block; color:var(--primary-text-color); }
         .wrap { max-width:760px; margin:28px auto; padding:0 20px 40px; }
         .card { position:relative; background:var(--card-background-color); border-radius:12px; padding:24px 24px 42px; box-shadow:var(--ha-card-box-shadow); }
-        .version { position:absolute; right:16px; bottom:12px; color:var(--secondary-text-color); opacity:.55; font-size:11px; line-height:1; }
+        .version-list { position:absolute; right:16px; bottom:10px; display:flex; gap:10px; color:var(--secondary-text-color); opacity:.55; font-size:11px; line-height:1; }
         h1 { font-size:24px; margin:0 0 8px; }
         p { color:var(--secondary-text-color); line-height:1.5; }
         label { display:block; margin:18px 0 7px; font-weight:500; }
@@ -159,7 +159,7 @@ class FrigateRecordingDownloader extends HTMLElement {
           <p class="muted" id="period">Choose a valid start time and duration.</p>
           <button id="download">Download one-hour MP4</button>
           <div class="status info" id="status" role="status" aria-live="polite" hidden><ha-icon></ha-icon><span></span></div>
-          <span class="version" id="integration-version" aria-label="Integration version"></span>
+          <div class="version-list"><span class="version" id="frigate-version" aria-label="Frigate version">Frigate version unavailable</span><span class="version" id="integration-version" aria-label="Integration version"></span></div>
         </div>
       </div>
       <dialog id="help-center" class="help-dialog" aria-labelledby="help-title">
@@ -319,6 +319,22 @@ class FrigateRecordingDownloader extends HTMLElement {
     this._renderCalendar();
     this._updatePeriod();
     await this._loadCameras();
+    await this._loadFrigateVersion();
+  }
+
+  async _loadFrigateVersion() {
+    const label = this.querySelector("#frigate-version");
+    try {
+      const response = await fetch("/api/frigate_recording_downloader/frigate-version", {
+        headers: this._headers()
+      });
+      const data = await this._readResponse(response);
+      if (!response.ok) throw new Error(data.error || "Frigate version lookup failed.");
+      label.textContent = `Frigate v${data.version}`;
+    } catch (error) {
+      label.textContent = "Frigate version unavailable";
+      label.title = error.message;
+    }
   }
 
   async _prepareIntegrationSettings(button) {
