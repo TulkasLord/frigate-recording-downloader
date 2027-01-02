@@ -1003,7 +1003,7 @@ class RecordingPreviewView(HomeAssistantView):
         ):
             return self.json({"error": "A valid camera, past start time, and Frigate credentials are required."}, status_code=400)
 
-        end_ts = min(start_ts + 5, now)
+        end_ts = min(start_ts + 15, now)
         _, auth_url, verify_ssl = get_frigate_settings(hass)
         try:
             async with ClientSession(cookie_jar=DummyCookieJar()) as session:
