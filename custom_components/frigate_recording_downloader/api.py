@@ -1122,7 +1122,7 @@ class RecordingPreviewView(HomeAssistantView):
             or start_ts < 0
             or start_ts >= now
         ):
-            return self.json({"error": "A valid camera, past start time, and Frigate credentials are required."}, status_code=400)
+            return self.json({"error": "A valid camera and past recording start time are required."}, status_code=400)
 
         if (username is not None or password is not None) and (
             not isinstance(username, str) or not username
