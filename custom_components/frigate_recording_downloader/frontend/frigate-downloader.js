@@ -74,7 +74,10 @@ class FrigateRecordingDownloader extends HTMLElement {
         .help-dialog { max-width:460px; }
         .help-dialog .help-links { display:grid; grid-template-columns:1fr; }
         .help-dialog .help-button { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 12px; }
-        .actions { display:flex; gap:10px; justify-content:flex-end; }
+        .actions { display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end; }
+        .remember-option { display:flex; align-items:center; gap:9px; margin:16px 0 0; font-weight:500; }
+        .remember-option input { width:auto; margin:0; padding:0; accent-color:var(--primary-color); }
+        .session-note { margin:8px 0 0; }
         .actions button.secondary { background:var(--secondary-background-color); color:var(--primary-text-color); }
         #export-progress { width:min(440px, calc(100% - 48px)); padding:24px; }
         #export-progress[open] { position:fixed; inset: auto 24px 24px auto; margin:0; }
@@ -185,7 +188,7 @@ class FrigateRecordingDownloader extends HTMLElement {
             <h2>Frigate authentication</h2>
             <button class="dialog-close" id="close-credentials" type="button" aria-label="Close authentication dialog" title="Close">×</button>
           </div>
-          <p>Credentials are used for this download only and are not saved.</p>
+          <p id="credential-intro">Enter your Frigate credentials. Your password is used for authentication only and is never saved.</p>
           <div class="help-links" aria-label="Authentication help">
             <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/user-guide.md#authenticate-and-download" target="_blank" rel="noopener noreferrer">Download help</a>
             <a class="help-button" href="https://github.com/TulkasLord/frigate-recording-downloader/blob/main/docs/en/security.md#credentials-and-authentication-token" target="_blank" rel="noopener noreferrer">Credential security</a>
@@ -194,8 +197,11 @@ class FrigateRecordingDownloader extends HTMLElement {
           <input id="username" autocomplete="username" value="admin" required>
           <label for="password">Password</label>
           <input id="password" type="password" autocomplete="current-password" required>
+          <label class="remember-option"><input id="remember-device" type="checkbox"> Remember this device</label>
+          <p class="muted session-note" id="session-note">Keeps the Frigate session token in an HttpOnly cookie in this browser, for Frigate's configured session lifetime. Your password is never stored.</p>
           <div class="status info" id="auth-status" role="alert" aria-live="polite" hidden><ha-icon></ha-icon><span></span></div>
           <div class="actions">
+            <button class="secondary" id="forget-device" type="button" hidden>Forget this device</button>
             <button class="secondary" id="cancel-credentials" type="button" formnovalidate>Cancel</button>
             <button id="confirm" type="submit" value="download">Authenticate &amp; download</button>
           </div>
@@ -321,6 +327,8 @@ class FrigateRecordingDownloader extends HTMLElement {
     };
     this.querySelector("#cancel-credentials").addEventListener("click", closeDialog);
     this.querySelector("#close-credentials").addEventListener("click", closeDialog);
+    this.querySelector("#remember-device").addEventListener("change", () => this._updateCredentialFields());
+    this.querySelector("#forget-device").addEventListener("click", () => this._forgetDevice());
     this.querySelector("#cancel-export").addEventListener("click", () => this._cancelExport());
     this.querySelector("#hide-export").addEventListener("click", () => this._hideExportProgress());
     this.querySelector("#reopen-export").addEventListener("click", () => this._showExportProgress());
@@ -334,6 +342,7 @@ class FrigateRecordingDownloader extends HTMLElement {
     this._updatePeriod();
     await this._loadCameras();
     await this._loadFrigateVersion();
+    await this._loadFrigateSession();
   }
 
   async _loadFrigateVersion() {
@@ -348,6 +357,60 @@ class FrigateRecordingDownloader extends HTMLElement {
     } catch (error) {
       label.textContent = "Frigate version unavailable";
       label.title = error.message;
+    }
+  }
+
+  async _loadFrigateSession() {
+    try {
+      const response = await fetch("/api/frigate_recording_downloader/session", {
+        headers: this._headers(),
+        cache: "no-store"
+      });
+      const data = await this._readResponse(response);
+      this._frigateSession = response.ok && data.authenticated === true;
+    } catch (error) {
+      this._frigateSession = false;
+      console.warn("Could not check the remembered Frigate session:", error);
+    }
+  }
+
+  _updateCredentialFields() {
+    const hasSession = this._frigateSession === true;
+    const usernameLabel = this.querySelector('label[for="username"]');
+    const passwordLabel = this.querySelector('label[for="password"]');
+    this.querySelector("#username").hidden = hasSession;
+    this.querySelector("#password").hidden = hasSession;
+    this.querySelector("#username").required = !hasSession;
+    this.querySelector("#password").required = !hasSession;
+    usernameLabel.hidden = hasSession;
+    passwordLabel.hidden = hasSession;
+    this.querySelector("#credential-intro").textContent = hasSession
+      ? "A valid Frigate session is available in this browser. Continue without entering your password."
+      : "Enter your Frigate credentials. Your password is used for authentication only and is never saved.";
+    this.querySelector("#session-note").hidden = hasSession;
+    this.querySelector("#forget-device").hidden = !hasSession;
+  }
+
+  async _forgetDevice() {
+    const button = this.querySelector("#forget-device");
+    button.disabled = true;
+    try {
+      const response = await fetch("/api/frigate_recording_downloader/session/logout", {
+        method: "POST",
+        headers: this._headers(),
+        cache: "no-store"
+      });
+      const data = await this._readResponse(response);
+      if (!response.ok) throw new Error(data.error || "Could not forget this device.");
+      this._frigateSession = false;
+      this.querySelector("#remember-device").checked = false;
+      this.querySelector("#password").value = "";
+      this._updateCredentialFields();
+      this._setAuthStatus("This browser's remembered Frigate session has been cleared.", "success");
+    } catch (error) {
+      this._setAuthStatus(error.message, "error");
+    } finally {
+      button.disabled = false;
     }
   }
 
@@ -704,7 +767,9 @@ class FrigateRecordingDownloader extends HTMLElement {
 
   _askCredentials(action = "download") {
     this._credentialAction = action;
-    this.querySelector("#confirm").textContent = action === "preview" ? "Authenticate & preview" : "Authenticate & download";
+    this.querySelector("#confirm").textContent = this._frigateSession
+      ? "Continue with remembered session"
+      : (action === "preview" ? "Authenticate & preview" : "Authenticate & download");
     if (!this.querySelector("#camera").value || !this.querySelector("#start").value || !this._durationMinutes()) {
       this._setStatus("Select a camera, a date with recordings, a start time, and a valid duration first.", "warning");
       return;
@@ -718,6 +783,8 @@ class FrigateRecordingDownloader extends HTMLElement {
       return;
     }
     this.querySelector("#password").value = "";
+    this.querySelector("#remember-device").checked = this._frigateSession === true;
+    this._updateCredentialFields();
     this._setAuthStatus("", "info");
     this.querySelector("#credentials").showModal();
   }
@@ -871,7 +938,8 @@ class FrigateRecordingDownloader extends HTMLElement {
     const username = this.querySelector("#username").value;
     const password = passwordInput.value;
     const startDate = new Date(this.querySelector("#start").value);
-    if (!username || !password || Number.isNaN(startDate.getTime())) {
+    const rememberDevice = this.querySelector("#remember-device").checked;
+    if ((!this._frigateSession && (!username || !password)) || Number.isNaN(startDate.getTime())) {
       this._setAuthStatus("Enter valid Frigate credentials and a recording start time.", "warning");
       return;
     }
@@ -885,14 +953,17 @@ class FrigateRecordingDownloader extends HTMLElement {
         body: JSON.stringify({
           camera: this.querySelector("#camera").value,
           start: Math.floor(startDate.getTime() / 1000),
-          username,
-          password
+          username: this._frigateSession ? null : username,
+          password: this._frigateSession ? null : password,
+          remember_device: rememberDevice
         })
       });
       if (!response.ok) {
         const data = await this._readResponse(response);
         throw new Error(data.error || `Preview failed (HTTP ${response.status}).`);
       }
+      this._frigateSession = rememberDevice;
+      this._updateCredentialFields();
       const blob = await response.blob();
       if (!blob.size || blob.size > 25 * 1024 * 1024) throw new Error("Frigate returned an empty or oversized preview.");
       this._stopPreview();
@@ -904,12 +975,17 @@ class FrigateRecordingDownloader extends HTMLElement {
       this.querySelector("#preview-dialog").showModal();
       await video.play().catch(() => {});
     } catch (error) {
+      if (error.message && /401|authentication|session/i.test(error.message)) {
+        this._frigateSession = false;
+        this._updateCredentialFields();
+      }
       this._setAuthStatus(error.message, "error");
     } finally {
       passwordInput.value = "";
       button.disabled = false;
-      button.textContent = "Authenticate & download";
-      this._credentialAction = "download";
+      button.textContent = this._frigateSession
+        ? "Continue with remembered session"
+        : (this._credentialAction === "preview" ? "Authenticate & preview" : "Authenticate & download");
     }
   }
 
@@ -940,7 +1016,8 @@ class FrigateRecordingDownloader extends HTMLElement {
     const username = this.querySelector("#username").value;
     const startDate = new Date(this.querySelector("#start").value);
     const durationMinutes = this._durationMinutes();
-    if (!username || !password || Number.isNaN(startDate.getTime()) || !durationMinutes) {
+    const rememberDevice = this.querySelector("#remember-device").checked;
+    if ((!this._frigateSession && (!username || !password)) || Number.isNaN(startDate.getTime()) || !durationMinutes) {
       this._setStatus("Enter valid credentials, a start time, and a duration from 1 minute to 24 hours.", "warning");
       this._setAuthStatus("Enter a username, password, valid date/time, and duration.", "warning");
       return;
@@ -959,13 +1036,22 @@ class FrigateRecordingDownloader extends HTMLElement {
           camera: this.querySelector("#camera").value,
           start,
           duration,
-          username,
-          password
+          username: this._frigateSession ? null : username,
+          password: this._frigateSession ? null : password,
+          remember_device: rememberDevice
         })
       });
       passwordInput.value = "";
       const data = await this._readResponse(response);
-      if (!response.ok) throw new Error(data.error || `Frigate could not prepare the download (HTTP ${response.status}).`);
+      if (!response.ok) {
+        if (response.status === 401) {
+          this._frigateSession = false;
+          this._updateCredentialFields();
+        }
+        throw new Error(data.error || `Frigate could not prepare the download (HTTP ${response.status}).`);
+      }
+      this._frigateSession = rememberDevice;
+      this._updateCredentialFields();
       this._setAuthStatus("", "info");
       dialog.close();
 
@@ -1037,7 +1123,9 @@ class FrigateRecordingDownloader extends HTMLElement {
       this._exportAbortController = null;
       this._exportCancelPath = null;
       button.disabled = false;
-      button.textContent = "Authenticate & download";
+      button.textContent = this._frigateSession
+        ? "Continue with remembered session"
+        : "Authenticate & download";
     }
   }
 }

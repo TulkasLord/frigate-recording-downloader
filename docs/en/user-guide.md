@@ -54,13 +54,14 @@ The requested end time is limited to the current time. The integration checks Fr
 ## Authenticate and download
 
 1. Select **Download**.
-2. Enter your Frigate username and password in the authentication dialog.
-3. Select **Authenticate & download**.
-4. The integration authenticates with Frigate, checks recording availability, and asks Frigate to prepare an MP4 export.
-5. A progress dialog shows Frigate's export preparation status. You can cancel the operation while it is preparing.
-6. When Frigate reports that the export is ready, Home Assistant streams the MP4 to your browser.
+2. If this browser does not have a valid Frigate session, enter your Frigate username and password.
+3. Optionally select **Remember this device** to keep the Frigate session in this browser. This stores only the Frigate JWT in an HttpOnly cookie; your password is never saved. The cookie follows Frigate's configured session lifetime.
+4. Select **Authenticate & download** (or continue with the existing remembered session).
+5. The integration authenticates with Frigate, checks recording availability, and asks Frigate to prepare an MP4 export.
+6. A progress dialog shows Frigate's export preparation status. You can cancel the operation while it is preparing.
+7. When Frigate reports that the export is ready, Home Assistant streams the MP4 to your browser.
 
-Credentials are requested for each download. They are not saved by the integration. See [Security and privacy](security.md).
+Remembering a device is optional and off by default. Each browser profile on each phone, tablet, or computer has its own session; sessions are not synchronized between devices or browsers. Use **Forget this device** in the authentication dialog to clear the local remembered session. An expired or invalid session requires Frigate credentials again. See [Security and privacy](security.md).
 
 ## Partial recordings
 
