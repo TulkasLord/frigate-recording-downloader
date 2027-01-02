@@ -922,3 +922,43 @@ class StreamDownloadView(HomeAssistantView):
                 # an interrupted/incomplete download.
                 raise
             return error_response(502, "Unable to complete the Frigate recording download.")
+
+
+
+class FrigateVersionView(HomeAssistantView):
+    """Return the version reported by the configured Frigate instance."""
+
+    url = "/api/frigate_recording_downloader/frigate-version"
+    name = "api:frigate_recording_downloader:frigate_version"
+    requires_auth = True
+
+    async def get(self, request):
+        hass = request.app["hass"]
+        if not is_user_allowed(hass, request["hass_user"]):
+            return self.json({"error": "Administrator access required."}, status_code=403)
+
+        internal_url, _, verify_ssl = get_frigate_settings(hass)
+        session = async_get_clientsession(hass)
+        try:
+            async with session.get(
+                f"{internal_url}/api/version",
+                ssl=verify_ssl,
+                timeout=ClientTimeout(total=10),
+            ) as response:
+                if response.status != 200:
+                    return self.json(
+                        {"error": f"Frigate version lookup returned HTTP {response.status}."},
+                        status_code=502,
+                    )
+                payload = await response.json()
+        except (ClientError, TimeoutError, ValueError):
+            _LOGGER.warning("Unable to retrieve Frigate version.", exc_info=True)
+            return self.json(
+                {"error": "Could not retrieve the Frigate version."},
+                status_code=502,
+            )
+
+        version = payload.get("version") if isinstance(payload, dict) else None
+        if not isinstance(version, str) or not version.strip():
+            return self.json({"error": "Frigate returned an invalid version."}, status_code=502)
+        return self.json({"version": version.strip()})
