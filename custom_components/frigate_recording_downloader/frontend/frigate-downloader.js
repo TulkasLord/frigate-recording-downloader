@@ -19,6 +19,7 @@ class FrigateRecordingDownloader extends HTMLElement {
         button:disabled { opacity:.5; cursor:default; }
         .muted { font-size:13px; }
         .status { box-sizing:border-box; display:flex; align-items:center; gap:10px; margin-top:18px; padding:10px 12px; border:1px solid transparent; border-radius:9px; white-space:pre-wrap; line-height:1.45; }
+        .status[hidden] { display:none; }
         #period { min-height:4.5em; }
         #download { min-height:46px; }
         .status ha-icon { flex:0 0 20px; --mdc-icon-size:20px; margin-top:0; }
