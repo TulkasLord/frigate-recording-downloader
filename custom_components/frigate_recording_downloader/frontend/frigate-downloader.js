@@ -74,9 +74,9 @@ class FrigateRecordingDownloader extends HTMLElement {
         .help-dialog { max-width:460px; }
         .help-dialog .help-links { display:grid; grid-template-columns:1fr; }
         .help-dialog .help-button { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 12px; }
-        .actions { display:flex; gap:10px; justify-content:flex-end; }
+        .actions { display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end; }
         .remember-option { display:flex; align-items:center; gap:9px; margin:16px 0 0; font-weight:500; }
-        .remember-option input { width:auto; margin:0; }
+        .remember-option input { width:auto; margin:0; padding:0; accent-color:var(--primary-color); }
         .session-note { margin:8px 0 0; }
         .actions button.secondary { background:var(--secondary-background-color); color:var(--primary-text-color); }
         #export-progress { width:min(440px, calc(100% - 48px)); padding:24px; }
