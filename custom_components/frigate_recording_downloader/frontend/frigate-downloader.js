@@ -623,12 +623,14 @@ class FrigateRecordingDownloader extends HTMLElement {
     );
     downloadButton.disabled = !hasFootage;
     if (!hasFootage) {
-      const warning = document.createElement("span");
-      warning.className = "period-warning";
-      warning.textContent = periodStart >= now
-        ? " — This start time is in the future."
-        : " — No recordings are available during this period.";
-      period.append(warning);
+      if (periodStart >= now) {
+        period.append(" — This start time is in the future.");
+      } else {
+        const warning = document.createElement("span");
+        warning.className = "period-warning";
+        warning.textContent = "No recordings are available";
+        period.append(" — ", warning, " during this period.");
+      }
       this._periodUnavailable = true;
       this._setStatus("No recordings are available for the selected time period. Choose a time that overlaps recorded footage.", "info");
     } else if (this._periodUnavailable) {
