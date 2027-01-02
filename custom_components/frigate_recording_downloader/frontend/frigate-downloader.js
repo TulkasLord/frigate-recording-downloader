@@ -983,9 +983,9 @@ class FrigateRecordingDownloader extends HTMLElement {
     } finally {
       passwordInput.value = "";
       button.disabled = false;
-      button.textContent = this._credentialAction === "preview"
-        ? "Authenticate & preview"
-        : "Authenticate & download";
+      button.textContent = this._frigateSession
+        ? "Continue with remembered session"
+        : (this._credentialAction === "preview" ? "Authenticate & preview" : "Authenticate & download");
     }
   }
 
@@ -1123,7 +1123,9 @@ class FrigateRecordingDownloader extends HTMLElement {
       this._exportAbortController = null;
       this._exportCancelPath = null;
       button.disabled = false;
-      button.textContent = "Authenticate & download";
+      button.textContent = this._frigateSession
+        ? "Continue with remembered session"
+        : "Authenticate & download";
     }
   }
 }
