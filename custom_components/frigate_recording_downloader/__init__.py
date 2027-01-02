@@ -7,6 +7,7 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.loader import async_get_integration
 from homeassistant.helpers import config_validation as cv
 
 from .api import (
@@ -59,13 +60,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         state["static_registered"] = True
 
     if not frontend.async_panel_exists(hass, PANEL_PATH):
+        integration = await async_get_integration(hass, DOMAIN)
+        version = integration.manifest["version"]
         await panel_custom.async_register_panel(
             hass,
             webcomponent_name="frigate-recording-downloader",
             frontend_url_path=PANEL_PATH,
             sidebar_title=get_sidebar_title(entry),
             sidebar_icon="mdi:archive-arrow-down-outline",
-            module_url=f"{STATIC_PATH}/frigate-downloader.js?v=20261229-4",
+            module_url=f"{STATIC_PATH}/frigate-downloader.js?v={version}",
             embed_iframe=False,
             require_admin=not get_allow_non_admin_users(entry),
             config={},
