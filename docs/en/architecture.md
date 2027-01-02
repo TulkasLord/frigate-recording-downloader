@@ -66,7 +66,7 @@ Both are contacted by the Home Assistant backend. The frontend does not connect 
 
 The integration does not keep a server-side collection of remembered-device sessions or persist Frigate credentials. The optional remembered Frigate JWT is held only in a browser-managed, path-scoped `HttpOnly` cookie. The frontend checks the session through Frigate's `/api/auth` endpoint; Frigate controls its lifetime and refresh behavior. A separate six-hour `HttpOnly` cookie is issued for each active export and cleared by the download response. Home Assistant signs the status, cancel, and download paths; the URLs carry a non-secret export identifier and clip metadata, not the Frigate token.
 
-Each browser profile has its own cookie jar, so remembered sessions are not shared across devices or browsers. The **Forget this device** action clears the local cookie; it does not revoke a JWT held elsewhere. Cleanup tasks are held in Home Assistant's in-memory task registry while abandoned exports finish.
+Each browser profile has its own cookie jar, and the cookie name is scoped to the authenticated Home Assistant user. Remembered sessions are not shared across HA users, devices, or browsers. The **Forget this device** action clears the local cookie; it does not revoke a JWT held elsewhere. Cleanup tasks are held in Home Assistant's in-memory task registry while abandoned exports finish.
 
 ## Design constraints
 
