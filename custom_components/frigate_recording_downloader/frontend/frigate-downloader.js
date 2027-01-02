@@ -52,6 +52,7 @@ class FrigateRecordingDownloader extends HTMLElement {
         dialog::backdrop { background:#0008; }
         .dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
         .dialog-head h2 { margin:0; }
+        #preview-video { display:block; width:100%; max-height:60vh; margin-top:14px; border-radius:8px; background:#000; }
         .dialog-close { margin:0; padding:5px 9px; background:transparent; color:var(--secondary-text-color); font-size:22px; line-height:1; }
         .help-links { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
         .help-button { display:inline-block; padding:7px 11px; border:1px solid var(--divider-color); border-radius:7px; color:var(--primary-color); text-decoration:none; font-size:13px; font-weight:500; }
@@ -199,6 +200,14 @@ class FrigateRecordingDownloader extends HTMLElement {
             <button id="confirm" type="submit" value="download">Authenticate &amp; download</button>
           </div>
         </form>
+      </dialog>
+      <dialog id="preview-dialog" aria-labelledby="preview-title">
+        <div class="dialog-head">
+          <h2 id="preview-title">Five-second recording preview</h2>
+          <button class="dialog-close" id="close-preview" type="button" aria-label="Close preview" title="Close">×</button>
+        </div>
+        <p id="preview-status" role="status" aria-live="polite">Preparing preview…</p>
+        <video id="preview-video" controls playsinline preload="metadata"></video>
       </dialog>
       <button id="reopen-export" type="button" hidden>MP4 export in progress · Show status</button>
       <dialog id="export-progress" aria-labelledby="export-progress-title">
