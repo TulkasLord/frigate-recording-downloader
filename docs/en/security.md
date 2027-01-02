@@ -12,7 +12,7 @@ Frigate Recording Downloader handles Frigate credentials, an authentication toke
 - The remembered cookie uses `SameSite=Strict`, is marked `Secure` when Home Assistant is accessed over HTTPS, and uses the lifetime supplied by Frigate's login cookie. The integration validates it through Frigate's `/api/auth` endpoint and accepts Frigate's refreshed token when one is issued.
 - The cookie is not readable by frontend JavaScript and is never placed in a URL or JSON response. It is separate from the six-hour temporary cookie used by an active export.
 
-Remembering a device is optional and is off by default. The cookie belongs to the browser profile on that device; it is not shared with other phones, tablets, computers, or browsers. **Forget this device** clears that browser's remembered cookie. It does not revoke a token already copied elsewhere; Frigate invalidates sessions when the user's password changes or the JWT expires. The browser's cookie lifetime follows Frigate's configured session length.
+Remembering a device is optional and is off by default. The cookie is scoped to the current Home Assistant user and browser profile on that device; it is not shared with other HA users, phones, tablets, computers, or browsers. **Forget this device** clears that browser's remembered cookie. It does not revoke a token already copied elsewhere; Frigate invalidates sessions when the user's password changes or the JWT expires. The browser's cookie lifetime follows Frigate's configured session length.
 
 ## Signed URLs and export workflow
 
