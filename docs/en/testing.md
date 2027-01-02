@@ -47,7 +47,7 @@ Use a disposable Home Assistant and Frigate environment. Do not test with footag
 | Setup | Valid endpoints; invalid URL; unreachable internal endpoint; unreachable authenticated endpoint; invalid internal API response. |
 | TLS | Trusted certificate with verification enabled; self-signed certificate with verification disabled; HTTP endpoints. |
 | Camera discovery | One camera; multiple cameras; no cameras; camera list changes after Frigate configuration changes. |
-| Calendar | Dates with recordings; dates without recordings; month navigation; direct date jump to an older year (for example, 2020); a selected date with no footage; current date; latest recording; camera switching; timezone handling. |
+| Calendar | Dates with recordings; dates without recordings; month and year selectors; direct jump to an older year (for example, 2020); selecting only highlighted dates; current date; latest recording; camera switching; timezone handling. |
 | Time selection | Valid past time; future time; current partial hour; midnight/date boundary. |
 | Duration | Each preset; custom minimum (1 minute); custom maximum (24 hours); invalid values. |
 | Availability | Full interval; partial interval; gaps; no footage; retention-expired footage. |
