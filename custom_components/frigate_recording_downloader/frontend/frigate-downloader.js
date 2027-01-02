@@ -10,7 +10,8 @@ class FrigateRecordingDownloader extends HTMLElement {
       <style>
         :host { display:block; color:var(--primary-text-color); }
         .wrap { max-width:760px; margin:28px auto; padding:0 20px 40px; }
-        .card { background:var(--card-background-color); border-radius:12px; padding:24px; box-shadow:var(--ha-card-box-shadow); }
+        .card { position:relative; background:var(--card-background-color); border-radius:12px; padding:24px 24px 42px; box-shadow:var(--ha-card-box-shadow); }
+        .version { position:absolute; right:16px; bottom:12px; color:var(--secondary-text-color); opacity:.55; font-size:11px; line-height:1; }
         h1 { font-size:24px; margin:0 0 8px; }
         p { color:var(--secondary-text-color); line-height:1.5; }
         label { display:block; margin:18px 0 7px; font-weight:500; }
@@ -158,6 +159,7 @@ class FrigateRecordingDownloader extends HTMLElement {
           <p class="muted" id="period">Choose a valid start time and duration.</p>
           <button id="download">Download one-hour MP4</button>
           <div class="status info" id="status" role="status" aria-live="polite" hidden><ha-icon></ha-icon><span></span></div>
+          <span class="version" id="integration-version" aria-label="Integration version"></span>
         </div>
       </div>
       <dialog id="help-center" class="help-dialog" aria-labelledby="help-title">
@@ -213,6 +215,9 @@ class FrigateRecordingDownloader extends HTMLElement {
           <button id="cancel-export" type="button">Cancel</button>
         </div>
       </dialog>`;
+
+    const version = new URL(import.meta.url).searchParams.get("v");
+    this.querySelector("#integration-version").textContent = version ? `v${version}` : "";
 
     this.querySelector("#open-help").addEventListener("click", () => this.querySelector("#help-center").showModal());
     this.querySelector("#close-help").addEventListener("click", () => this.querySelector("#help-center").close());
