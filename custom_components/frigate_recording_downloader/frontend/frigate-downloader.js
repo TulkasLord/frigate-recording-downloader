@@ -21,7 +21,7 @@ class FrigateRecordingDownloader extends HTMLElement {
         .period-warning { color:var(--info-color, #0969da); }
         .status { box-sizing:border-box; display:flex; align-items:center; gap:10px; margin-top:18px; padding:10px 12px; border:1px solid transparent; border-radius:9px; white-space:pre-wrap; line-height:1.45; }
         .status[hidden] { display:none; }
-        #period { min-height:0; margin:12px 0 0; }
+        #period { min-height:3em; margin:12px 0 0; }
         #download { min-height:46px; margin-top:12px; }
         .status ha-icon { flex:0 0 20px; --mdc-icon-size:20px; margin-top:0; }
         .status.info { color:var(--info-color, #0969da); background:color-mix(in srgb, var(--info-color, #0969da) 12%, transparent); border-color:color-mix(in srgb, var(--info-color, #0969da) 55%, transparent); }
