@@ -10,10 +10,13 @@ All paths are relative to the Home Assistant origin. Every endpoint requires Hom
 | --- | --- | --- |
 | `/api/frigate_recording_downloader/cameras` | GET | None |
 | `/api/frigate_recording_downloader/recordings` | GET | None |
-| `/api/frigate_recording_downloader/ticket` | POST | Frigate username and password in the JSON body |
-| `/api/frigate_recording_downloader/status` | GET | Home Assistant-signed URL and Frigate `HttpOnly` cookie |
-| `/api/frigate_recording_downloader/cancel` | POST | Home Assistant-signed URL and Frigate `HttpOnly` cookie |
-| `/api/frigate_recording_downloader/download` | GET | Home Assistant-signed URL and Frigate `HttpOnly` cookie |
+| `/api/frigate_recording_downloader/session` | GET | Validates/refreshes this browser's optional remembered Frigate session |
+| `/api/frigate_recording_downloader/session/logout` | POST | Clears this browser's remembered Frigate session |
+| `/api/frigate_recording_downloader/ticket` | POST | Frigate credentials when no remembered session is available |
+| `/api/frigate_recording_downloader/preview` | POST | Frigate credentials when no remembered session is available |
+| `/api/frigate_recording_downloader/status` | GET | Home Assistant-signed URL and temporary Frigate `HttpOnly` cookie |
+| `/api/frigate_recording_downloader/cancel` | POST | Home Assistant-signed URL and temporary Frigate `HttpOnly` cookie |
+| `/api/frigate_recording_downloader/download` | GET | Home Assistant-signed URL and temporary Frigate `HttpOnly` cookie |
 
 ## Camera discovery
 
@@ -74,10 +77,11 @@ Requires an allowed Home Assistant user. The JSON body contains:
 | `camera` | string | Frigate camera identifier. |
 | `start` | integer | Requested start time as Unix timestamp in seconds. |
 | `duration` | integer | Requested duration in seconds, from 60 through 86,400. |
-| `username` | string | Frigate username. |
-| `password` | string | Frigate password. |
+| `username` | string, optional | Frigate username; required with `password` when no valid remembered session exists. |
+| `password` | string, optional | Frigate password; never stored by the integration. |
+| `remember_device` | boolean, optional | When `true`, stores the returned Frigate JWT in this browser's scoped `HttpOnly` cookie using Frigate's own cookie lifetime. Defaults to `false`. |
 
-The endpoint validates the camera, duration, credentials, Frigate login, and recording availability. A future start time or a range with no available recordings is rejected. If any footage is available, the backend asks Frigate to create an MP4 export for the requested time window (bounded by the current time). The availability calculation is used to report coverage; it does not narrow the export request to a continuous segment.
+The endpoint validates the camera, duration, Frigate session or credentials, and recording availability. A future start time or a range with no available recordings is rejected. If any footage is available, the backend asks Frigate to create an MP4 export for the requested time window (bounded by the current time). The availability calculation is used to report coverage; it does not narrow the export request to a continuous segment.
 
 On success, the JSON response includes:
 
@@ -91,9 +95,27 @@ On success, the JSON response includes:
 | `available_seconds` | Duration for which recording footage is available. |
 | `recording_intervals` | Number of available recording intervals. |
 
-The response also sets the Frigate authentication token in an `HttpOnly` cookie named `frigate_recording_downloader_auth`. It uses `SameSite=Strict`, is marked `Secure` when the Home Assistant request uses HTTPS, and is scoped to `/api/frigate_recording_downloader/`. The token is not included in the JSON response or URLs.
+The response sets a temporary Frigate authentication cookie named `frigate_recording_downloader_auth` for the active export. It uses `SameSite=Strict`, is marked `Secure` when the Home Assistant request uses HTTPS, is scoped to `/api/frigate_recording_downloader/`, and expires with the six-hour signed URLs. If `remember_device` is true and a new or refreshed Frigate cookie is available, the response also sets `frigate_recording_downloader_session`. That browser-managed cookie follows the lifetime supplied by Frigate and is used only after the backend validates it with Frigate's `/api/auth` endpoint. Neither token is included in the JSON response or URLs.
 
 Do not log or share the request body, returned signed paths, or browser cookies.
+
+## Remembered browser session
+
+`GET /api/frigate_recording_downloader/session`
+
+Validates the optional remembered Frigate JWT held in this browser's `HttpOnly` cookie by calling Frigate's authenticated `/api/auth` endpoint. It returns `{"authenticated": true}` when the session is valid, or `{"authenticated": false}` when no valid remembered session exists. If Frigate refreshes the JWT, the integration updates the browser cookie using Frigate's returned cookie lifetime.
+
+`POST /api/frigate_recording_downloader/session/logout`
+
+Clears the remembered cookie from this browser. It does not revoke a JWT copied elsewhere; Frigate remains responsible for token expiry and invalidation.
+
+The cookie is isolated to the browser profile on this device and is not synchronized to other devices or browsers. It contains a Frigate session token, not the Frigate password. Remembering is optional and disabled by default.
+
+## Preview recording
+
+`POST /api/frigate_recording_downloader/preview`
+
+Accepts a camera and recording start timestamp, plus optional username/password when no remembered session is available. The optional `remember_device` boolean controls whether a newly authenticated session is retained in this browser. The preview is returned through Home Assistant; the browser does not connect directly to Frigate.
 
 ## Check export status
 
