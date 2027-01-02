@@ -290,7 +290,6 @@ class FrigateRecordingDownloader extends HTMLElement {
     this.querySelector("#download").addEventListener("click", () => this._askCredentials());
     this.querySelector("#camera").addEventListener("change", () => {
       this._selectedDate = null;
-      this.querySelector("#calendar-jump").value = "";
       this._loadRecordingDates(true);
     });
     this.querySelector("#credential-form").addEventListener("submit", (event) => {
@@ -431,7 +430,6 @@ class FrigateRecordingDownloader extends HTMLElement {
       button.setAttribute("aria-label", date.toLocaleDateString());
       if (available) button.addEventListener("click", () => {
         this._selectedDate = date;
-        this.querySelector("#calendar-jump").value = key;
         this._syncStartFromCalendar();
         this._renderCalendar();
         note.textContent = "Selected date has Frigate recordings.";      });
@@ -541,9 +539,6 @@ class FrigateRecordingDownloader extends HTMLElement {
         const latest = [...days].sort().at(-1);
         this._selectedDate = latest ? new Date(latest + "T00:00:00") : null;
       }
-      this.querySelector("#calendar-jump").value = this._selectedDate
-        ? this._dateKey(this._selectedDate)
-        : (preferredDate || "");
       this._syncStartFromCalendar();
       if (preferredDate && !days.has(preferredDate)) {
         const requestedDate = new Date(preferredDate + "T00:00:00");
