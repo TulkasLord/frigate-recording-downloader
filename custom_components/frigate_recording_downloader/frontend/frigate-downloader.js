@@ -37,7 +37,7 @@ class FrigateRecordingDownloader extends HTMLElement {
         .calendar-shortcuts button { flex:1; margin:0; padding:8px 10px; background:var(--secondary-background-color); color:var(--primary-text-color); font-size:13px; }
         .calendar-jump-row { display:flex; align-items:center; gap:10px; margin:0 0 10px; }
         .calendar-jump-row label { flex:0 0 auto; margin:0; font-size:13px; }
-        .calendar-jump-row input { flex:1; min-width:0; width:auto; padding:8px 10px; font-size:13px; }
+        .calendar-jump-row select { flex:1; min-width:0; width:auto; padding:8px 10px; font-size:13px; }
         .calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-template-rows:repeat(7,38px); gap:5px; text-align:center; }
         .weekday { display:flex; align-items:center; justify-content:center; color:var(--secondary-text-color); font-size:12px; padding:0; }
         .day { height:36px; margin:0; padding:0; min-width:0; width:100%; border-radius:8px; background:transparent; color:var(--primary-text-color); border:1px solid transparent; }
@@ -119,8 +119,14 @@ class FrigateRecordingDownloader extends HTMLElement {
               <button id="calendar-latest" type="button" title="Jump to the most recent date with recordings">Latest recording</button>
             </div>
             <div class="calendar-jump-row">
-              <label for="calendar-jump">Jump to date</label>
-              <input id="calendar-jump" type="date" aria-describedby="calendar-note" title="Choose a date to jump directly to its month">
+              <label for="calendar-month-select">Go to month</label>
+              <select id="calendar-month-select" aria-label="Month">
+                <option value="0">January</option><option value="1">February</option><option value="2">March</option>
+                <option value="3">April</option><option value="4">May</option><option value="5">June</option>
+                <option value="6">July</option><option value="7">August</option><option value="8">September</option>
+                <option value="9">October</option><option value="10">November</option><option value="11">December</option>
+              </select>
+              <select id="calendar-year-select" aria-label="Year"></select>
             </div>
             <div class="calendar-grid" id="calendar-grid" aria-label="Recording dates"></div>
             <p class="calendar-note" id="calendar-note">Loading recording dates…</p>
@@ -255,20 +261,22 @@ class FrigateRecordingDownloader extends HTMLElement {
     });
     this.querySelector("#calendar-today").addEventListener("click", () => this._jumpToToday());
     this.querySelector("#calendar-latest").addEventListener("click", () => this._jumpToLatestRecording());
-    this.querySelector("#calendar-jump").addEventListener("change", (event) => {
-      const value = event.target.value;
-      if (!value) return;
-      const date = new Date(value + "T00:00:00");
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      if (Number.isNaN(date.getTime()) || date > today) {
-        this._setStatus("Choose a valid date that is not in the future.", "warning");
-        return;
-      }
-      this._calendarMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+    const monthSelect = this.querySelector("#calendar-month-select");
+    const yearSelect = this.querySelector("#calendar-year-select");
+    const currentYear = new Date().getFullYear();
+    for (let year = currentYear; year >= 1970; year--) {
+      const option = document.createElement("option");
+      option.value = String(year);
+      option.textContent = String(year);
+      yearSelect.append(option);
+    }
+    const changeCalendarMonth = () => {
+      this._calendarMonth = new Date(Number(yearSelect.value), Number(monthSelect.value), 1);
       this._selectedDate = null;
-      this._loadRecordingDates(true, value);
-    });
+      this._loadRecordingDates(true);
+    };
+    monthSelect.addEventListener("change", changeCalendarMonth);
+    yearSelect.addEventListener("change", changeCalendarMonth);
     // Time inputs can emit input while the picker is being adjusted and change only
     // after it is committed. Update availability on both events so future times
     // disable the download action immediately.
@@ -395,7 +403,7 @@ class FrigateRecordingDownloader extends HTMLElement {
     const month = this._calendarMonth;
     label.textContent = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
     const now = new Date();
-    this.querySelector("#calendar-jump").max = this._dateKey(now);
+    this.querySelector("#calendar-month-select").value = String(month.getMonth());\n    this.querySelector("#calendar-year-select").value = String(month.getFullYear());
     next.disabled = new Date(month.getFullYear(), month.getMonth() + 1, 1) >
       new Date(now.getFullYear(), now.getMonth(), 1);
     grid.replaceChildren();
@@ -442,7 +450,7 @@ class FrigateRecordingDownloader extends HTMLElement {
   _jumpToToday() {
     const today = new Date();
     this._calendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    this._loadRecordingDates(true, this._dateKey(today));
+    this._loadRecordingDates(true);
   }
 
   async _jumpToLatestRecording() {
