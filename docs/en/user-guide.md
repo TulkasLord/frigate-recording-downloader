@@ -23,6 +23,7 @@ Changing the camera refreshes the calendar availability for that camera.
 The calendar highlights dates for which Frigate reports recordings for the selected camera. Dates without available recording data are disabled.
 
 - Use the left and right arrows to change months.
+- Use the **Go to month** and **year** selectors to jump directly to any month, including dates several years in the past. The selectors change the displayed month only; select an available day in the calendar to choose a recording date.
 - Select an enabled date to choose it.
 - Select **Today** to return to the current month.
 - Select **Latest recording** to jump to the most recent date Frigate reports for that camera.

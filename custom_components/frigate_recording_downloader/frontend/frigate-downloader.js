@@ -10,7 +10,8 @@ class FrigateRecordingDownloader extends HTMLElement {
       <style>
         :host { display:block; color:var(--primary-text-color); }
         .wrap { max-width:760px; margin:28px auto; padding:0 20px 40px; }
-        .card { background:var(--card-background-color); border-radius:12px; padding:24px; box-shadow:var(--ha-card-box-shadow); }
+        .card { position:relative; background:var(--card-background-color); border-radius:12px; padding:24px 24px 42px; box-shadow:var(--ha-card-box-shadow); }
+        .version { position:absolute; right:16px; bottom:12px; color:var(--secondary-text-color); opacity:.55; font-size:11px; line-height:1; }
         h1 { font-size:24px; margin:0 0 8px; }
         p { color:var(--secondary-text-color); line-height:1.5; }
         label { display:block; margin:18px 0 7px; font-weight:500; }
@@ -18,12 +19,12 @@ class FrigateRecordingDownloader extends HTMLElement {
         button { margin-top:22px; padding:12px 18px; border:0; border-radius:8px; background:var(--primary-color); color:white; font:inherit; font-weight:600; cursor:pointer; }
         button:disabled { opacity:.5; cursor:default; }
         .muted { font-size:13px; }
-        .status { box-sizing:border-box; display:flex; align-items:flex-start; gap:10px; min-height:5.5em; margin-top:18px; padding:13px 15px; border:1px solid transparent; border-radius:9px; white-space:pre-wrap; line-height:1.45; }
-        /* Keep the feedback area in the layout while empty so status changes do not move the form. */
-        .status[hidden] { display:flex; visibility:hidden; }
-        #period { min-height:4.5em; }
-        #download { min-height:46px; }
-        .status ha-icon { flex:0 0 20px; --mdc-icon-size:20px; margin-top:1px; }
+        .period-warning { color:var(--info-color, #0969da); }
+        .status { box-sizing:border-box; display:flex; align-items:center; gap:10px; margin-top:18px; padding:10px 12px; border:1px solid transparent; border-radius:9px; white-space:pre-wrap; line-height:1.45; }
+        .status[hidden] { display:none; }
+        #period { min-height:3em; margin:12px 0 0; }
+        #download { min-height:46px; margin-top:12px; }
+        .status ha-icon { flex:0 0 20px; --mdc-icon-size:20px; margin-top:0; }
         .status.info { color:var(--info-color, #0969da); background:color-mix(in srgb, var(--info-color, #0969da) 12%, transparent); border-color:color-mix(in srgb, var(--info-color, #0969da) 55%, transparent); }
         .status.success { color:var(--success-color, #1a7f37); background:color-mix(in srgb, var(--success-color, #1a7f37) 12%, transparent); border-color:color-mix(in srgb, var(--success-color, #1a7f37) 55%, transparent); }
         .status.warning { color:var(--warning-color, #9a6700); background:color-mix(in srgb, var(--warning-color, #d29922) 18%, transparent); border-color:color-mix(in srgb, var(--warning-color, #d29922) 66%, transparent); }
@@ -35,6 +36,9 @@ class FrigateRecordingDownloader extends HTMLElement {
         .calendar-head strong { flex:1; min-width:0; text-align:center; }
         .calendar-shortcuts { display:flex; gap:8px; margin-bottom:10px; }
         .calendar-shortcuts button { flex:1; margin:0; padding:8px 10px; background:var(--secondary-background-color); color:var(--primary-text-color); font-size:13px; }
+        .calendar-jump-row { display:flex; align-items:center; gap:10px; margin:0 0 10px; }
+        .calendar-jump-row label { flex:0 0 auto; margin:0; font-size:13px; }
+        .calendar-jump-row select { flex:1; min-width:0; width:auto; padding:8px 10px; font-size:13px; }
         .calendar-grid { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-template-rows:repeat(7,38px); gap:5px; text-align:center; }
         .weekday { display:flex; align-items:center; justify-content:center; color:var(--secondary-text-color); font-size:12px; padding:0; }
         .day { height:36px; margin:0; padding:0; min-width:0; width:100%; border-radius:8px; background:transparent; color:var(--primary-text-color); border:1px solid transparent; }
@@ -115,6 +119,16 @@ class FrigateRecordingDownloader extends HTMLElement {
               <button id="calendar-today" type="button" title="Show today's recordings">Today</button>
               <button id="calendar-latest" type="button" title="Jump to the most recent date with recordings">Latest recording</button>
             </div>
+            <div class="calendar-jump-row">
+              <label for="calendar-month-select">Go to month</label>
+              <select id="calendar-month-select" aria-label="Month">
+                <option value="0">January</option><option value="1">February</option><option value="2">March</option>
+                <option value="3">April</option><option value="4">May</option><option value="5">June</option>
+                <option value="6">July</option><option value="7">August</option><option value="8">September</option>
+                <option value="9">October</option><option value="10">November</option><option value="11">December</option>
+              </select>
+              <select id="calendar-year-select" aria-label="Year"></select>
+            </div>
             <div class="calendar-grid" id="calendar-grid" aria-label="Recording dates"></div>
             <p class="calendar-note" id="calendar-note">Loading recording dates…</p>
           </div>
@@ -145,6 +159,7 @@ class FrigateRecordingDownloader extends HTMLElement {
           <p class="muted" id="period">Choose a valid start time and duration.</p>
           <button id="download">Download one-hour MP4</button>
           <div class="status info" id="status" role="status" aria-live="polite" hidden><ha-icon></ha-icon><span></span></div>
+          <span class="version" id="integration-version" aria-label="Integration version"></span>
         </div>
       </div>
       <dialog id="help-center" class="help-dialog" aria-labelledby="help-title">
@@ -201,6 +216,9 @@ class FrigateRecordingDownloader extends HTMLElement {
         </div>
       </dialog>`;
 
+    const version = new URL(import.meta.url).searchParams.get("v");
+    this.querySelector("#integration-version").textContent = version ? `v${version}` : "";
+
     this.querySelector("#open-help").addEventListener("click", () => this.querySelector("#help-center").showModal());
     this.querySelector("#close-help").addEventListener("click", () => this.querySelector("#help-center").close());
     const settingsButton = this.querySelector("#open-settings");
@@ -248,6 +266,22 @@ class FrigateRecordingDownloader extends HTMLElement {
     });
     this.querySelector("#calendar-today").addEventListener("click", () => this._jumpToToday());
     this.querySelector("#calendar-latest").addEventListener("click", () => this._jumpToLatestRecording());
+    const monthSelect = this.querySelector("#calendar-month-select");
+    const yearSelect = this.querySelector("#calendar-year-select");
+    const currentYear = new Date().getFullYear();
+    for (let year = currentYear; year >= 1970; year--) {
+      const option = document.createElement("option");
+      option.value = String(year);
+      option.textContent = String(year);
+      yearSelect.append(option);
+    }
+    const changeCalendarMonth = () => {
+      this._calendarMonth = new Date(Number(yearSelect.value), Number(monthSelect.value), 1);
+      this._selectedDate = null;
+      this._loadRecordingDates(true);
+    };
+    monthSelect.addEventListener("change", changeCalendarMonth);
+    yearSelect.addEventListener("change", changeCalendarMonth);
     // Time inputs can emit input while the picker is being adjusted and change only
     // after it is committed. Update availability on both events so future times
     // disable the download action immediately.
@@ -373,6 +407,8 @@ class FrigateRecordingDownloader extends HTMLElement {
     const month = this._calendarMonth;
     label.textContent = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
     const now = new Date();
+    this.querySelector("#calendar-month-select").value = String(month.getMonth());
+    this.querySelector("#calendar-year-select").value = String(month.getFullYear());
     next.disabled = new Date(month.getFullYear(), month.getMonth() + 1, 1) >
       new Date(now.getFullYear(), now.getMonth(), 1);
     grid.replaceChildren();
@@ -418,7 +454,7 @@ class FrigateRecordingDownloader extends HTMLElement {
   _jumpToToday() {
     const today = new Date();
     this._calendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    this._loadRecordingDates(true, this._dateKey(today));
+    this._loadRecordingDates(true);
   }
 
   async _jumpToLatestRecording() {
@@ -498,22 +534,30 @@ class FrigateRecordingDownloader extends HTMLElement {
         }
       }
       this._availableDates = days;
-      if (preferredDate && days.has(preferredDate)) {
-        this._selectedDate = new Date(`${preferredDate}T00:00:00`);
+      if (preferredDate) {
+        this._selectedDate = days.has(preferredDate)
+          ? new Date(preferredDate + "T00:00:00")
+          : null;
       } else if (resetSelection || !this._selectedDate ||
           this._selectedDate.getFullYear() !== month.getFullYear() ||
           this._selectedDate.getMonth() !== month.getMonth() ||
           !days.has(this._dateKey(this._selectedDate))) {
         const latest = [...days].sort().at(-1);
-        this._selectedDate = latest ? new Date(`${latest}T00:00:00`) : null;
+        this._selectedDate = latest ? new Date(latest + "T00:00:00") : null;
       }
       this._syncStartFromCalendar();
-      note.textContent = days.size
-        ? `${days.size} date${days.size === 1 ? "" : "s"} with recordings are highlighted. Dates without footage are disabled.`
-        : "No recordings found in this month. Use the arrows to check another month.";
-      this._setStatus(days.size
-        ? `Found recordings on ${days.size} dates in this month.`
-        : "No recordings were found for this camera in this month. Choose another month.", days.size ? "success" : "warning");
+      if (preferredDate && !days.has(preferredDate)) {
+        const requestedDate = new Date(preferredDate + "T00:00:00");
+        note.textContent = `No recordings found on ${requestedDate.toLocaleDateString()}. Choose a highlighted date in this month.`;
+        this._setStatus(`No recordings were found on ${requestedDate.toLocaleDateString()} for this camera.`, "warning");
+      } else {
+        note.textContent = days.size
+          ? `${days.size} date${days.size === 1 ? "" : "s"} with recordings are highlighted. Dates without footage are disabled.`
+          : "No recordings found in this month. Use the arrows to check another month.";
+        this._setStatus(days.size
+          ? `Found recordings on ${days.size} dates in this month.`
+          : "No recordings were found for this camera in this month. Choose another month.", days.size ? "success" : "warning");
+      }
       this._renderCalendar();
     } catch (error) {
       if (requestId !== this._calendarRequest) return;
@@ -584,9 +628,14 @@ class FrigateRecordingDownloader extends HTMLElement {
     );
     downloadButton.disabled = !hasFootage;
     if (!hasFootage) {
-      period.textContent += periodStart >= now
-        ? " — This start time is in the future."
-        : " — No recordings are available during this period.";
+      if (periodStart >= now) {
+        period.append(" — This start time is in the future.");
+      } else {
+        const warning = document.createElement("span");
+        warning.className = "period-warning";
+        warning.textContent = "No recordings are available";
+        period.append(" — ", warning, " during this period.");
+      }
       this._periodUnavailable = true;
       this._setStatus("No recordings are available for the selected time period. Choose a time that overlaps recorded footage.", "info");
     } else if (this._periodUnavailable) {
