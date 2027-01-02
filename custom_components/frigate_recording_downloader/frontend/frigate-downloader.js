@@ -18,6 +18,7 @@ class FrigateRecordingDownloader extends HTMLElement {
         button { margin-top:22px; padding:12px 18px; border:0; border-radius:8px; background:var(--primary-color); color:white; font:inherit; font-weight:600; cursor:pointer; }
         button:disabled { opacity:.5; cursor:default; }
         .muted { font-size:13px; }
+        .period-warning { color:var(--info-color, #0969da); }
         .status { box-sizing:border-box; display:flex; align-items:center; gap:10px; margin-top:18px; padding:10px 12px; border:1px solid transparent; border-radius:9px; white-space:pre-wrap; line-height:1.45; }
         .status[hidden] { display:none; }
         #period { min-height:4.5em; }
@@ -622,9 +623,12 @@ class FrigateRecordingDownloader extends HTMLElement {
     );
     downloadButton.disabled = !hasFootage;
     if (!hasFootage) {
-      period.textContent += periodStart >= now
+      const warning = document.createElement("span");
+      warning.className = "period-warning";
+      warning.textContent = periodStart >= now
         ? " — This start time is in the future."
         : " — No recordings are available during this period.";
+      period.append(warning);
       this._periodUnavailable = true;
       this._setStatus("No recordings are available for the selected time period. Choose a time that overlaps recorded footage.", "info");
     } else if (this._periodUnavailable) {
