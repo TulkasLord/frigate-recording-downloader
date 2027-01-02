@@ -16,6 +16,8 @@ from .api import (
     DownloadTicketView,
     ExportStatusView,
     FrigateVersionView,
+    FrigateSessionLogoutView,
+    FrigateSessionView,
     RecordingDatesView,
     RecordingPreviewView,
     StreamDownloadView,
@@ -42,6 +44,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         }
         hass.http.register_view(CamerasView())
         hass.http.register_view(FrigateVersionView())
+        hass.http.register_view(FrigateSessionView())
+        hass.http.register_view(FrigateSessionLogoutView())
         hass.http.register_view(RecordingDatesView())
         hass.http.register_view(RecordingPreviewView())
         hass.http.register_view(DownloadTicketView())
