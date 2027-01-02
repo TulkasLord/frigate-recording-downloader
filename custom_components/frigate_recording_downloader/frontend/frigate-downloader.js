@@ -402,7 +402,8 @@ class FrigateRecordingDownloader extends HTMLElement {
     const month = this._calendarMonth;
     label.textContent = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
     const now = new Date();
-    this.querySelector("#calendar-month-select").value = String(month.getMonth());\n    this.querySelector("#calendar-year-select").value = String(month.getFullYear());
+    this.querySelector("#calendar-month-select").value = String(month.getMonth());
+    this.querySelector("#calendar-year-select").value = String(month.getFullYear());
     next.disabled = new Date(month.getFullYear(), month.getMonth() + 1, 1) >
       new Date(now.getFullYear(), now.getMonth(), 1);
     grid.replaceChildren();
