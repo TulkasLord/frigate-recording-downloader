@@ -950,7 +950,7 @@ class FrigateVersionView(HomeAssistantView):
                         {"error": f"Frigate version lookup returned HTTP {response.status}."},
                         status_code=502,
                     )
-                payload = await response.json()
+                version = (await response.text()).strip()
         except (ClientError, TimeoutError, ValueError):
             _LOGGER.warning("Unable to retrieve Frigate version.", exc_info=True)
             return self.json(
@@ -958,10 +958,9 @@ class FrigateVersionView(HomeAssistantView):
                 status_code=502,
             )
 
-        version = payload.get("version") if isinstance(payload, dict) else None
-        if not isinstance(version, str) or not version.strip():
+        if not version:
             return self.json({"error": "Frigate returned an invalid version."}, status_code=502)
-        return self.json({"version": version.strip()})
+        return self.json({"version": version})
 
 
 class RecordingPreviewView(HomeAssistantView):
