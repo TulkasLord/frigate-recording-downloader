@@ -626,6 +626,7 @@ class FrigateRecordingDownloader extends HTMLElement {
     if (!value || !minutes) {
       period.textContent = "Choose a date with recordings, a start time, and a duration from 1 minute to 24 hours.";
       downloadButton.disabled = true;
+      this.querySelector("#preview").disabled = true;
       return;
     }
     const startDate = new Date(value);
@@ -648,6 +649,7 @@ class FrigateRecordingDownloader extends HTMLElement {
       Number(interval[0]) < periodEnd && Number(interval[1]) > periodStart
     );
     downloadButton.disabled = !hasFootage;
+    this.querySelector("#preview").disabled = !hasFootage;
     if (!hasFootage) {
       if (periodStart >= now) {
         period.append(" — This start time is in the future.");
