@@ -962,3 +962,92 @@ class FrigateVersionView(HomeAssistantView):
         if not isinstance(version, str) or not version.strip():
             return self.json({"error": "Frigate returned an invalid version."}, status_code=502)
         return self.json({"version": version.strip()})
+
+
+class RecordingPreviewView(HomeAssistantView):
+    """Return a short MP4 preview of an existing Frigate recording."""
+
+    url = "/api/frigate_recording_downloader/preview"
+    name = "api:frigate_recording_downloader:preview"
+    requires_auth = True
+    cors_allowed = False
+
+    async def post(self, request):
+        hass = request.app["hass"]
+        if not is_user_allowed(hass, request["hass_user"]):
+            return self.json({"error": "Administrator access required."}, status_code=403)
+        try:
+            data = await request.json()
+        except (ValueError, web.HTTPBadRequest):
+            return self.json({"error": "Invalid preview request."}, status_code=400)
+        if not isinstance(data, dict):
+            return self.json({"error": "Invalid preview request."}, status_code=400)
+
+        camera = data.get("camera")
+        username = data.get("username")
+        password = data.get("password")
+        try:
+            start_ts = int(data.get("start"))
+        except (TypeError, ValueError):
+            return self.json({"error": "Invalid preview start time."}, status_code=400)
+        now = int(time.time())
+        if (
+            not isinstance(camera, str)
+            or not CAMERA_RE.fullmatch(camera)
+            or start_ts < 0
+            or start_ts >= now
+            or not isinstance(username, str)
+            or not username
+            or not isinstance(password, str)
+            or not password
+        ):
+            return self.json({"error": "A valid camera, past start time, and Frigate credentials are required."}, status_code=400)
+
+        end_ts = min(start_ts + 5, now)
+        _, auth_url, verify_ssl = get_frigate_settings(hass)
+        try:
+            async with ClientSession(cookie_jar=DummyCookieJar()) as session:
+                async with session.post(
+                    f"{auth_url}/api/login",
+                    json={"user": username, "password": password},
+                    ssl=verify_ssl,
+                    timeout=ClientTimeout(total=20),
+                ) as login:
+                    if login.status != 200:
+                        return self.json({"error": "Frigate rejected the username or password."}, status_code=401)
+                    cookie = login.cookies.get("frigate_token")
+                    if cookie is None:
+                        return self.json({"error": "Frigate did not return an authentication cookie."}, status_code=502)
+                    headers = {"Cookie": f"frigate_token={cookie.value}"}
+
+                camera_path = quote(camera, safe="")
+                async with session.get(
+                    f"{auth_url}/api/{camera_path}/start/{start_ts}/end/{end_ts}/clip.mp4",
+                    headers=headers,
+                    ssl=verify_ssl,
+                    timeout=ClientTimeout(total=45),
+                ) as clip:
+                    if clip.status != 200:
+                        _LOGGER.warning(
+                            "Frigate preview request returned HTTP %s for camera %s",
+                            clip.status,
+                            camera,
+                        )
+                        return self.json(
+                            {"error": "Frigate could not create a preview for this recording."},
+                            status_code=502,
+                        )
+                    content_type = clip.headers.get("Content-Type", "")
+                    if "video" not in content_type.lower():
+                        return self.json({"error": "Frigate returned an invalid preview format."}, status_code=502)
+                    preview = await clip.read()
+                    if not preview or len(preview) > 25 * 1024 * 1024:
+                        return self.json({"error": "The preview was empty or exceeded the size limit."}, status_code=502)
+            return web.Response(
+                body=preview,
+                content_type="video/mp4",
+                headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+            )
+        except (ClientError, TimeoutError, ValueError):
+            _LOGGER.exception("Unable to retrieve Frigate preview for camera %s", camera)
+            return self.json({"error": "Could not retrieve the preview from Frigate."}, status_code=502)
