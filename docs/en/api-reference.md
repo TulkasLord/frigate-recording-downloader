@@ -95,7 +95,7 @@ On success, the JSON response includes:
 | `available_seconds` | Duration for which recording footage is available. |
 | `recording_intervals` | Number of available recording intervals. |
 
-The response sets a temporary Frigate authentication cookie named `frigate_recording_downloader_auth` for the active export. It uses `SameSite=Strict`, is marked `Secure` when the Home Assistant request uses HTTPS, is scoped to `/api/frigate_recording_downloader/`, and expires with the six-hour signed URLs. If `remember_device` is true and a new or refreshed Frigate cookie is available, the response also sets `frigate_recording_downloader_session`. That browser-managed cookie follows the lifetime supplied by Frigate and is used only after the backend validates it with Frigate's `/api/auth` endpoint. Neither token is included in the JSON response or URLs.
+The response sets a temporary Frigate authentication cookie named `frigate_recording_downloader_auth` for the active export. It uses `SameSite=Strict`, is marked `Secure` when the Home Assistant request uses HTTPS, is scoped to `/api/frigate_recording_downloader/`, and expires with the six-hour signed URLs. If `remember_device` is true and a new or refreshed Frigate cookie is available, the response also sets a cookie named `frigate_recording_downloader_session_<user-hash>`. That browser-managed cookie follows the lifetime supplied by Frigate and is used only after the backend validates it with Frigate's `/api/auth` endpoint. Neither token is included in the JSON response or URLs.
 
 Do not log or share the request body, returned signed paths, or browser cookies.
 
@@ -109,7 +109,7 @@ Validates the optional remembered Frigate JWT held in this browser's `HttpOnly` 
 
 Clears the remembered cookie from this browser. It does not revoke a JWT copied elsewhere; Frigate remains responsible for token expiry and invalidation.
 
-The cookie is isolated to the browser profile on this device and is not synchronized to other devices or browsers. It contains a Frigate session token, not the Frigate password. Remembering is optional and disabled by default.
+The cookie is isolated to the current Home Assistant user and browser profile on this device and is not synchronized to other devices or browsers. It contains a Frigate session token, not the Frigate password. Remembering is optional and disabled by default.
 
 ## Preview recording
 
