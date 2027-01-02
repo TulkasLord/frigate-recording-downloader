@@ -41,6 +41,8 @@ DOWNLOAD_CANCEL_PATH = f"{DOWNLOAD_COOKIE_SCOPE}cancel"
 MIN_CLIP_SECONDS = 60
 MAX_CLIP_SECONDS = 24 * 60 * 60
 CAMERA_RE = re.compile(r"^[A-Za-z0-9_.-]{1,128}$")
+SESSION_COOKIE_NAME = "frigate_recording_downloader_session"
+SESSION_COOKIE_PATH = DOWNLOAD_COOKIE_SCOPE
 
 
 async def _delete_frigate_export(session, auth_url, export_id, headers, verify_ssl):
@@ -203,6 +205,128 @@ def _schedule_export_cleanup(hass, export_id, auth_url, verify_ssl, frigate_toke
         if tasks.get(export_id) is completed
         else None
     )
+
+
+
+def _frigate_cookie_max_age(cookie):
+    """Return Frigate's own cookie lifetime, if it supplied one."""
+    if cookie is None:
+        return None
+    try:
+        value = int(cookie["max-age"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return value if value > 0 else None
+
+
+def _set_remembered_session(response, request, token, cookie=None):
+    """Store the Frigate JWT only in this browser's scoped HttpOnly cookie."""
+    response.set_cookie(
+        SESSION_COOKIE_NAME,
+        token,
+        max_age=_frigate_cookie_max_age(cookie),
+        httponly=True,
+        secure=request.secure,
+        samesite="Strict",
+        path=SESSION_COOKIE_PATH,
+    )
+
+
+async def _authenticate_frigate(session, auth_url, verify_ssl, token=None, username=None, password=None):
+    """Validate/refresh a remembered Frigate token, or log in with submitted credentials."""
+    refreshed_cookie = None
+    if token:
+        async with session.get(
+            f"{auth_url.rstrip('/')}/api/auth",
+            headers={"Cookie": f"frigate_token={token}"},
+            ssl=verify_ssl,
+            timeout=ClientTimeout(total=15),
+        ) as auth_response:
+            if auth_response.status in (200, 202):
+                refreshed_cookie = auth_response.cookies.get("frigate_token")
+                if refreshed_cookie is not None:
+                    token = refreshed_cookie.value
+                return token, refreshed_cookie
+            if auth_response.status not in (401, 403):
+                raise ClientError(f"Frigate authentication check returned HTTP {auth_response.status}")
+
+    if not isinstance(username, str) or not username or not isinstance(password, str) or not password:
+        raise PermissionError("Frigate authentication is required.")
+
+    async with session.post(
+        f"{auth_url.rstrip('/')}/api/login",
+        json={"user": username, "password": password},
+        ssl=verify_ssl,
+        timeout=ClientTimeout(total=20),
+    ) as login_response:
+        if login_response.status != 200:
+            if login_response.status in (401, 403):
+                raise PermissionError("Frigate rejected the username or password.")
+            raise ClientError(f"Frigate login returned HTTP {login_response.status}")
+        login_cookie = login_response.cookies.get("frigate_token")
+        if login_cookie is None:
+            raise ClientError("Frigate login did not return its authentication cookie.")
+        return login_cookie.value, login_cookie
+
+
+class FrigateSessionView(HomeAssistantView):
+    """Validate and refresh the remembered Frigate session for this browser."""
+
+    url = "/api/frigate_recording_downloader/session"
+    name = "api:frigate_recording_downloader:session"
+    requires_auth = True
+
+    async def get(self, request):
+        hass = request.app["hass"]
+        if not is_user_allowed(hass, request["hass_user"]):
+            return self.json({"error": "Administrator access required."}, status_code=403)
+
+        token = request.cookies.get(SESSION_COOKIE_NAME)
+        if not token:
+            return self.json({"authenticated": False})
+
+        _, auth_url, verify_ssl = get_frigate_settings(hass)
+        try:
+            async with ClientSession(cookie_jar=DummyCookieJar()) as session:
+                async with session.get(
+                    f"{auth_url.rstrip('/')}/api/auth",
+                    headers={"Cookie": f"frigate_token={token}"},
+                    ssl=verify_ssl,
+                    timeout=ClientTimeout(total=15),
+                ) as auth_response:
+                    if auth_response.status in (200, 202):
+                        refreshed_cookie = auth_response.cookies.get("frigate_token")
+                        response = self.json({"authenticated": True})
+                        if refreshed_cookie is not None:
+                            _set_remembered_session(response, request, refreshed_cookie.value, refreshed_cookie)
+                        return response
+                    if auth_response.status in (401, 403):
+                        response = self.json({"authenticated": False})
+                        response.del_cookie(SESSION_COOKIE_NAME, path=SESSION_COOKIE_PATH)
+                        return response
+                    return self.json(
+                        {"error": f"Frigate session validation returned HTTP {auth_response.status}."},
+                        status_code=502,
+                    )
+        except (ClientError, TimeoutError):
+            _LOGGER.warning("Unable to validate the remembered Frigate session.", exc_info=True)
+            return self.json({"error": "Could not validate the Frigate session."}, status_code=502)
+
+
+class FrigateSessionLogoutView(HomeAssistantView):
+    """Forget the remembered Frigate session in this browser."""
+
+    url = "/api/frigate_recording_downloader/session/logout"
+    name = "api:frigate_recording_downloader:session_logout"
+    requires_auth = True
+
+    async def post(self, request):
+        hass = request.app["hass"]
+        if not is_user_allowed(hass, request["hass_user"]):
+            return self.json({"error": "Administrator access required."}, status_code=403)
+        response = self.json({"success": True})
+        response.del_cookie(SESSION_COOKIE_NAME, path=SESSION_COOKIE_PATH)
+        return response
 
 
 class CamerasView(HomeAssistantView):
@@ -418,13 +542,14 @@ class DownloadTicketView(HomeAssistantView):
             )
 
         end_ts = min(start_ts + duration_seconds, now)
-        if (
-            not isinstance(username, str)
-            or not username
-            or not isinstance(password, str)
-            or not password
+        if (username is not None or password is not None) and (
+            not isinstance(username, str) or not username
+            or not isinstance(password, str) or not password
         ):
-            return self.json({"error": "Frigate username and password are required."}, status_code=400)
+            return self.json({"error": "Provide both Frigate username and password."}, status_code=400)
+        remember_device = data.get("remember_device") is True
+        remembered_token = request.cookies.get(SESSION_COOKIE_NAME)
+        session_cookie = None
 
         internal_url, auth_url, verify_ssl = get_frigate_settings(hass)
         ha_session = async_get_clientsession(hass)
@@ -445,25 +570,21 @@ class DownloadTicketView(HomeAssistantView):
 
             # Keep Frigate authentication cookies isolated from HA's shared session.
             async with ClientSession(cookie_jar=DummyCookieJar()) as frigate_session:
-                async with frigate_session.post(
-                    f"{auth_url}/api/login",
-                    json={"user": username, "password": password},
-                    ssl=verify_ssl,
-                    timeout=ClientTimeout(total=20),
-                ) as login_response:
-                    if login_response.status != 200:
-                        return self.json(
-                            {"error": "Frigate rejected the username or password."},
-                            status_code=401,
-                        )
-                    cookie = login_response.cookies.get("frigate_token")
-                    if cookie is None:
-                        return self.json(
-                            {"error": "Frigate login did not return its authentication cookie."},
-                            status_code=502,
-                        )
-                    frigate_token = cookie.value
-                    frigate_cookie = f"frigate_token={frigate_token}"
+                try:
+                    frigate_token, session_cookie = await _authenticate_frigate(
+                        frigate_session,
+                        auth_url,
+                        verify_ssl,
+                        token=remembered_token,
+                        username=username,
+                        password=password,
+                    )
+                except PermissionError as err:
+                    response = self.json({"error": str(err)}, status_code=401)
+                    if remembered_token:
+                        response.del_cookie(SESSION_COOKIE_NAME, path=SESSION_COOKIE_PATH)
+                    return response
+                frigate_cookie = f"frigate_token={frigate_token}"
 
                 camera_path = quote(camera, safe="")
                 async with frigate_session.get(
@@ -602,6 +723,11 @@ class DownloadTicketView(HomeAssistantView):
             samesite="Strict",
             path=DOWNLOAD_COOKIE_SCOPE,
         )
+        if remember_device:
+            if session_cookie is not None:
+                _set_remembered_session(response, request, frigate_token, session_cookie)
+        elif remembered_token:
+            response.del_cookie(SESSION_COOKIE_NAME, path=SESSION_COOKIE_PATH)
         return response
 
 
@@ -995,29 +1121,35 @@ class RecordingPreviewView(HomeAssistantView):
             or not CAMERA_RE.fullmatch(camera)
             or start_ts < 0
             or start_ts >= now
-            or not isinstance(username, str)
-            or not username
-            or not isinstance(password, str)
-            or not password
         ):
             return self.json({"error": "A valid camera, past start time, and Frigate credentials are required."}, status_code=400)
 
+        if (username is not None or password is not None) and (
+            not isinstance(username, str) or not username
+            or not isinstance(password, str) or not password
+        ):
+            return self.json({"error": "Provide both Frigate username and password."}, status_code=400)
+        remember_device = data.get("remember_device") is True
+        remembered_token = request.cookies.get(SESSION_COOKIE_NAME)
         end_ts = min(start_ts + 15, now)
         _, auth_url, verify_ssl = get_frigate_settings(hass)
         try:
             async with ClientSession(cookie_jar=DummyCookieJar()) as session:
-                async with session.post(
-                    f"{auth_url}/api/login",
-                    json={"user": username, "password": password},
-                    ssl=verify_ssl,
-                    timeout=ClientTimeout(total=20),
-                ) as login:
-                    if login.status != 200:
-                        return self.json({"error": "Frigate rejected the username or password."}, status_code=401)
-                    cookie = login.cookies.get("frigate_token")
-                    if cookie is None:
-                        return self.json({"error": "Frigate did not return an authentication cookie."}, status_code=502)
-                    headers = {"Cookie": f"frigate_token={cookie.value}"}
+                try:
+                    frigate_token, session_cookie = await _authenticate_frigate(
+                        session,
+                        auth_url,
+                        verify_ssl,
+                        token=remembered_token,
+                        username=username,
+                        password=password,
+                    )
+                except PermissionError as err:
+                    response = self.json({"error": str(err)}, status_code=401)
+                    if remembered_token:
+                        response.del_cookie(SESSION_COOKIE_NAME, path=SESSION_COOKIE_PATH)
+                    return response
+                headers = {"Cookie": f"frigate_token={frigate_token}"}
 
                 camera_path = quote(camera, safe="")
                 async with session.get(
@@ -1042,11 +1174,17 @@ class RecordingPreviewView(HomeAssistantView):
                     preview = await clip.read()
                     if not preview or len(preview) > 25 * 1024 * 1024:
                         return self.json({"error": "The preview was empty or exceeded the size limit."}, status_code=502)
-            return web.Response(
+            response = web.Response(
                 body=preview,
                 content_type="video/mp4",
                 headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
             )
+            if remember_device:
+                if session_cookie is not None:
+                    _set_remembered_session(response, request, frigate_token, session_cookie)
+            elif remembered_token:
+                response.del_cookie(SESSION_COOKIE_NAME, path=SESSION_COOKIE_PATH)
+            return response
         except (ClientError, TimeoutError, ValueError):
             _LOGGER.exception("Unable to retrieve Frigate preview for camera %s", camera)
             return self.json({"error": "Could not retrieve the preview from Frigate."}, status_code=502)
